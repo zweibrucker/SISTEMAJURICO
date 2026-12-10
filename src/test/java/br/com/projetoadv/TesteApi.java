@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -45,11 +46,32 @@ public abstract class TesteApi {
     }
 
     /** Executa a requisicao logado como a pessoa (com token CSRF). */
-    protected ResultActions como(String email, MockHttpServletRequestBuilder req) throws Exception {
+    protected ResultActions como(String email, AbstractMockHttpServletRequestBuilder<?> req) throws Exception {
         return mvc.perform(req.with(user(detalhes.loadUserByUsername(email))).with(csrf()));
     }
 
+    /** Valor de um campo do JSON da resposta (ex.: "$.id"). */
+    protected static <T> T campo(ResultActions r, String caminho) throws Exception {
+        return com.jayway.jsonpath.JsonPath.read(r.andReturn().getResponse().getContentAsString(), caminho);
+    }
+
+    protected static long id(ResultActions r, String caminho) throws Exception {
+        return ((Number) campo(r, caminho)).longValue();
+    }
+
+    protected long idUsuario(String email) {
+        return usuarios.findByEmail(email).orElseThrow().getId();
+    }
+
+    /** Cria um cliente pessoa fisica (pela gestora) e devolve o id. */
+    protected long novoCliente(String nome) throws Exception {
+        return id(como(GESTORA, post("/api/clientes", "{\"nome\":\"" + nome + "\",\"tipo\":\"PF\"}")), "$.id");
+    }
+
     protected static MockHttpServletRequestBuilder get(String url) { return MockMvcRequestBuilders.get(url); }
+    protected static MockHttpServletRequestBuilder patch(String url, String json) {
+        return MockMvcRequestBuilders.patch(url).contentType(MediaType.APPLICATION_JSON).content(json);
+    }
     protected static MockHttpServletRequestBuilder delete(String url) { return MockMvcRequestBuilders.delete(url); }
 
     protected static MockHttpServletRequestBuilder post(String url, String json) {

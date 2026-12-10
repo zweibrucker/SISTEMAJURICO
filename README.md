@@ -193,6 +193,7 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 
 - Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real.
 - `TesteApi` é a base dos testes da API: sobe o sistema e cria uma gestora e uma colaboradora de teste.
+- Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro, biblioteca (modelo .docx preenchido), feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx).
 
 ## Estrutura
 
