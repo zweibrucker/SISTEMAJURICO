@@ -12,6 +12,7 @@ import { renderTarefas } from './pages/tarefas.js';
 import { renderAlertas } from './pages/alertas.js';
 import { renderBiblioteca } from './pages/biblioteca.js';
 import { renderFeriados } from './pages/feriados.js';
+import { renderHistoricoGeral } from './pages/historicoGeral.js';
 
 // Cada rota recebe (elemento, parametro, extra) — ex.: #/clientes/5/financeiro -> "5", "financeiro"
 const rotas = {
@@ -24,6 +25,7 @@ const rotas = {
   biblioteca:    { titulo: 'Biblioteca',    render: renderBiblioteca },
   colaboradores: { titulo: 'Colaboradores', render: renderColaboradores },
   feriados:      { titulo: 'Feriados',      render: renderFeriados },
+  historico:     { titulo: 'Histórico',     render: renderHistoricoGeral, soGestor: true },
 };
 
 const conteudo = document.getElementById('conteudo');
@@ -65,7 +67,10 @@ async function iniciar() {
   document.getElementById('usuario-nome').textContent = usuarioAtual.nome;
   document.getElementById('usuario-perfil').textContent =
     nome(usuarioAtual.perfil) + (usuarioAtual.gestor ? ' · Gestor' : '');
-  if (usuarioAtual.gestor) atualizarPendentes();
+  if (usuarioAtual.gestor) {
+    atualizarPendentes();
+    document.querySelectorAll('[data-so-gestor]').forEach((a) => { a.hidden = false; });
+  }
 
   document.getElementById('btn-sair').addEventListener('click', async () => {
     await api.post('/api/auth/logout');

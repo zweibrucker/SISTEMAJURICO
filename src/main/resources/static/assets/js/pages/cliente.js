@@ -14,6 +14,7 @@ import { renderTarefas } from './clienteTarefas.js';
 import { renderArquivos } from './clienteArquivos.js';
 import { renderCalculos } from './clienteCalculos.js';
 import { renderFinanceiro } from './clienteFinanceiro.js';
+import { listaHistorico } from '../historico.js';
 
 const ABAS = [
   { id: 'visao', rotulo: 'Visão geral' },
@@ -24,6 +25,7 @@ const ABAS = [
   { id: 'arquivos', rotulo: 'Arquivos', conta: (c) => c.anexos },
   { id: 'calculos', rotulo: 'Cálculos' },
   { id: 'financeiro', rotulo: 'Financeiro' },
+  { id: 'historico', rotulo: 'Histórico' },
 ];
 
 const CANAIS = ['PRESENCIAL', 'TELEFONE', 'WHATSAPP', 'EMAIL', 'VIDEO', 'ANOTACAO'];
@@ -74,7 +76,7 @@ async function mostrarAba(aba) {
   painel.innerHTML = '<p class="muted">Carregando…</p>';
   const render = {
     visao: renderVisao, agenda: renderAgendaCliente, processos: renderProcessos, atendimentos: renderAtendimentos,
-    tarefas: renderTarefas, arquivos: renderArquivos, calculos: renderCalculos, financeiro: renderFinanceiro,
+    tarefas: renderTarefas, arquivos: renderArquivos, calculos: renderCalculos, financeiro: renderFinanceiro, historico: renderHistoricoCliente,
   }[ctx.aba];
   try {
     await render(painel, ctx);
@@ -378,4 +380,12 @@ function formularioAtendimento(a, aoSalvar) {
     fechar();
     await aoSalvar();
   });
+}
+
+// ---------- Historico ----------
+async function renderHistoricoCliente(painel) {
+  painel.innerHTML = `<section class="card">
+    <div class="card-header"><h2>Histórico de alterações</h2><span class="muted pequeno">cliente, processos, tarefas, atendimentos, arquivos, cálculos e financeiro</span></div>
+    <div data-historico></div></section>`;
+  await listaHistorico(painel.querySelector('[data-historico]'), { clienteId: ctx.id });
 }

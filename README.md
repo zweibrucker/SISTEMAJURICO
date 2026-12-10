@@ -161,6 +161,13 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - O Carnaval conta como dia sem expediente por padrão; o gestor pode desligar na tela Feriados.
 - Só o gestor cadastra e exclui feriados locais; todos consultam. A agenda mostra os feriados e o recesso.
 
+## Histórico de alterações
+
+- Toda criação, alteração e exclusão de cliente, processo, tarefa, atividade da agenda, atendimento, arquivo, cálculo, lançamento financeiro, documento da biblioteca, colaborador e feriado é registrada automaticamente: **quem**, **quando** e **o que mudou** (ex.: `telefone: (11) 9999-0000 → (11) 98888-0000`).
+- A senha nunca aparece: só "senha alterada". Textos longos aparecem como "alterado".
+- Onde ver: aba **Histórico** na ficha do cliente (inclui processos, tarefas etc. do cliente), cartão no fim da página do processo e tela **Histórico** (somente gestor, com filtro por pessoa e tipo).
+- O registro continua mesmo depois que o cliente, o processo ou a pessoa são excluídos.
+
 ## Testes automáticos
 
 ```powershell
@@ -190,9 +197,10 @@ src/main/java/br/com/projetoadv/
   alerta/       API /api/alertas (prazos de processos, tarefas, agenda e financeiro)
   biblioteca/   API /api/biblioteca (documentos do escritório, preenchimento de .docx com {{campos}})
   prazo/        CalendarioForense (dias úteis, feriados, recesso) e API /api/feriados, /api/prazos/somar
+  historico/    Auditoria (grava o histórico ouvindo o Hibernate) e API /api/historico
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (gravação automática do H2 no disco)
-src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)
@@ -200,6 +208,7 @@ src/main/resources/static/
   assets/js/modal.js        janelas: abrirModal, confirmar, aviso, excluir (confirma + exclui) e aoEnviar (envio de formulário)
   assets/js/icones.js       ícones SVG usados nas telas
   assets/js/buscaCliente.js campo de busca de cliente reutilizável (sugestões + cadastro rápido)
+  assets/js/historico.js    lista do histórico de alterações (ficha do cliente, processo e tela geral)
   assets/js/app.js          rotas; assets/js/pages/*.js = uma página por módulo
 ```
 

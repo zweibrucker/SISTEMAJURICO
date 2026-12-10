@@ -10,6 +10,7 @@ import { formularioTarefa } from '../tarefaForm.js';
 import { abrirTarefa } from '../tarefaDetalhe.js';
 import { tagSituacao } from './clienteFinanceiro.js';
 import { tagStatus } from './cliente.js';
+import { listaHistorico } from '../historico.js';
 
 export async function renderProcesso(el, id) {
   if (!id) { location.hash = '#/clientes'; return; }
@@ -86,7 +87,13 @@ export async function renderProcesso(el, id) {
             <div class="sub">${fmtData(a.inicio.slice(0, 10))} · <span class="ponto tipo-${a.tipo}"></span>${nome(a.tipo)}${a.responsavelNome ? ' · ' + esc(a.responsavelNome) : ''}${a.concluido ? ' · Concluída' : ''}</div></div>
           </li>`).join('')}</ul>` : '<p class="vazio">Nenhuma atividade vinculada. Ao criar uma atividade na agenda, selecione este processo.</p>'}
       </section>
-    </div>`;
+    </div>
+
+    <section class="card espaco-topo">
+      <div class="card-header"><h2>Histórico de alterações</h2></div>
+      <div id="proc-historico"></div>
+    </section>`;
+  listaHistorico(el.querySelector('#proc-historico'), { processoId: p.id });
 
   const cliente = { id: p.clienteId, nome: p.clienteNome };
   el.querySelector('[data-editar]').addEventListener('click', () =>
