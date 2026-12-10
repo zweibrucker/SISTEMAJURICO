@@ -14,6 +14,7 @@ import { renderAlertas } from './pages/alertas.js';
 import { renderBiblioteca } from './pages/biblioteca.js';
 import { renderFeriados } from './pages/feriados.js';
 import { renderHistoricoGeral } from './pages/historicoGeral.js';
+import { renderRelatorios } from './pages/relatorios.js';
 
 // Cada rota recebe (elemento, parametro, extra) — ex.: #/clientes/5/financeiro -> "5", "financeiro"
 const rotas = {
@@ -24,6 +25,7 @@ const rotas = {
   tarefas:       { titulo: 'Tarefas',       render: renderTarefas },
   alertas:       { titulo: 'Alertas',       render: renderAlertas },
   biblioteca:    { titulo: 'Biblioteca',    render: renderBiblioteca },
+  relatorios:    { titulo: 'Relatórios',    render: renderRelatorios },
   colaboradores: { titulo: 'Colaboradores', render: renderColaboradores },
   feriados:      { titulo: 'Feriados',      render: renderFeriados },
   historico:     { titulo: 'Histórico',     render: renderHistoricoGeral, soGestor: true },

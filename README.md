@@ -176,6 +176,15 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - Ignora acentos e maiúsculas; CPF/CNPJ, telefone e número do processo podem ser digitados com ou sem pontuação. Também encontra o processo pela parte contrária ou pelo nome do cliente.
 - Setas ↑ ↓ escolhem, **Enter** abre, **Esc** fecha.
 
+## Relatórios
+
+- Menu **Relatórios**, com três relatórios e escolha de período (este mês, mês passado, últimos 3 meses, este ano, ano passado ou datas livres):
+  - **Financeiro:** recebido, a receber, em atraso, saídas pagas e saldo; tabela por cliente (com total) e lista dos lançamentos do período.
+  - **Tarefas:** em aberto e atrasadas (hoje), concluídas no período e % concluídas no prazo (vale o prazo fatal; sem ele, o final); tabela por pessoa e lista das atrasadas.
+  - **Processos:** ativos, suspensos, arquivados/encerrados, novos no período e valor das causas; por situação, por área, por responsável e lista dos ativos.
+- **Excel:** arquivo .xlsx gerado pelo próprio sistema (sem biblioteca externa), com uma aba de resumo e uma por tabela; valores e datas saem como número/data (dá para somar e filtrar).
+- **PDF:** o botão **PDF / Imprimir** abre a impressão do navegador já com layout próprio (logo, título, período, fundo branco); escolha "Salvar como PDF".
+
 ## Testes automáticos
 
 ```powershell
@@ -207,6 +216,7 @@ src/main/java/br/com/projetoadv/
   prazo/        CalendarioForense (dias úteis, feriados, recesso) e API /api/feriados, /api/prazos/somar
   historico/    Auditoria (grava o histórico ouvindo o Hibernate) e API /api/historico
   busca/        API /api/busca (busca geral do Ctrl+K)
+  relatorio/    RelatorioService (financeiro, tarefas, processos), Planilha (gera o .xlsx) e API /api/relatorios
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (gravação automática do H2 no disco)
 src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico)

@@ -1053,3 +1053,34 @@ kbd {
 .sem-ativ-titulo { font-size: 11.5px; font-weight: 600; }
 .sem-agora { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); pointer-events: none; z-index: 3; }
 .sem-agora::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+
+/* ---------- Relatorios ---------- */
+.rel-barra .acoes-barra { flex-wrap: wrap; }
+.rel-barra input[type=date] { font: inherit; font-size: 13px; }
+.rel-periodo { margin: -6px 0 14px; font-size: 12.5px; }
+.rel-kpis .valor { font-size: 26px; font-weight: 400; white-space: nowrap; }
+.rel-kpis .kpi.ok .valor { color: var(--ok); }
+.rel-kpis .kpi.danger .valor { color: var(--danger); }
+.rel-kpis .kpi.warn .valor { color: var(--warn); }
+.rel-tabela tfoot td { font-weight: 700; border-top: 2px solid var(--ouro); border-bottom: 0; background: rgba(215, 189, 136, .1); }
+.rel-tabela td a { color: inherit; }
+.rel-impressao { display: none; }
+
+/* Impressao / "Salvar como PDF": so o relatorio, em fundo branco */
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: #fff !important; }
+  body::before, body::after { display: none !important; }
+  .sidebar, .topbar, .rel-barra, .rel-periodo, .nav-badge { display: none !important; }
+  .main, #conteudo { padding: 0 !important; margin: 0 !important; }
+  .card { background: #fff !important; box-shadow: none !important; border: 1px solid #ddd !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; break-inside: avoid; }
+  .rel-tabela { break-inside: auto; }
+  .rel-tabela tr { break-inside: avoid; }
+  .tabela-rolagem { overflow: visible !important; }
+  #conteudo.entrar > * { animation: none !important; }
+  .rel-impressao { display: flex; align-items: center; gap: 18px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--ouro); }
+  .rel-impressao img { height: 54px; }
+  .rel-impressao h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .rel-impressao p { margin: 4px 0 0; font-size: 11px; color: #555; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
