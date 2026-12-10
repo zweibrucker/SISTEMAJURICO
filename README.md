@@ -17,6 +17,7 @@ Backend em **Java 21 + Spring Boot**, frontend em **JavaScript puro** servido pe
 Abra http://localhost:8080. O Maven é baixado sozinho pelo wrapper, então só é preciso ter o Java 21 instalado.
 
 - **Banco local:** H2 em arquivo, na pasta `./data`. Para zerar, pare o sistema e apague essa pasta.
+- **Estrutura do banco:** controlada pelo Flyway. Cada mudança é um script numerado em `src/main/resources/db/migration/h2` (ex.: `V2__feriados.sql`); nunca altere um script que já rodou, crie o próximo. O Hibernate só confere se as entidades batem com o banco.
 
 ## Login e contas
 
@@ -170,7 +171,8 @@ src/main/java/br/com/projetoadv/
   alerta/       API /api/alertas (prazos de processos, tarefas, agenda e financeiro)
   biblioteca/   API /api/biblioteca (documentos do escritório, preenchimento de .docx com {{campos}})
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
-                AjustesBanco (ajustes de colunas antigas), GravacaoH2 (gravação automática do H2 no disco)
+                GravacaoH2 (gravação automática do H2 no disco)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)
