@@ -11,6 +11,15 @@ public final class Documentos {
 
     private Documentos() {}
 
+    /** Minusculas e sem acentos, para comparar nomes. */
+    public static String normalizar(String s) {
+        if (s == null) return "";
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     /** Remove tudo que nao for digito; null/vazio vira null. */
     public static String digitos(String valor) {
         if (valor == null) return null;

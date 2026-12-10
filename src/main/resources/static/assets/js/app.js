@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { nome } from './util.js';
 import { fecharTodosModais } from './modal.js';
+import { ligarBuscaGeral } from './buscaGeral.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderColaboradores } from './pages/colaboradores.js';
 import { renderAgenda } from './pages/agenda.js';
@@ -80,6 +81,7 @@ async function iniciar() {
   const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   document.getElementById('data-hoje').textContent = hoje.charAt(0).toUpperCase() + hoje.slice(1);
 
+  ligarBuscaGeral();
   window.addEventListener('hashchange', navegar);
   navegar();
 }

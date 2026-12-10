@@ -17,7 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -29,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 
 import static br.com.projetoadv.cliente.Vinculos.texto;
 import static br.com.projetoadv.config.Erro.*;
+import static br.com.projetoadv.auth.Documentos.normalizar;
 
 /** Clientes: lista, ficha completa, cadastro/edicao, busca (autocomplete) e cadastro rapido. */
 @RequiredArgsConstructor
@@ -232,7 +232,8 @@ public class ClienteController {
         c.setObservacoes(texto(r.observacoes()));
     }
 
-    private static boolean corresponde(Cliente c, String termo, String termoDigitos) {
+    /** O cliente bate com a busca (nome, nome fantasia, e-mail, documento ou telefone)? */
+    public static boolean corresponde(Cliente c, String termo, String termoDigitos) {
         if (normalizar(c.getNome()).contains(termo)) return true;
         if (c.getNomeFantasia() != null && normalizar(c.getNomeFantasia()).contains(termo)) return true;
         if (c.getEmail() != null && c.getEmail().contains(termo)) return true;
@@ -246,14 +247,5 @@ public class ClienteController {
 
     private static String limparNome(String nome) {
         return nome.trim().replaceAll("\\s+", " ");
-    }
-
-    /** Minusculas e sem acentos, para comparar nomes. */
-    static String normalizar(String s) {
-        if (s == null) return "";
-        return Normalizer.normalize(s, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase()
-                .trim();
     }
 }

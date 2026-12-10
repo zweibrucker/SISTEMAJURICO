@@ -168,6 +168,12 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - Onde ver: aba **Histórico** na ficha do cliente (inclui processos, tarefas etc. do cliente), cartão no fim da página do processo e tela **Histórico** (somente gestor, com filtro por pessoa e tipo).
 - O registro continua mesmo depois que o cliente, o processo ou a pessoa são excluídos.
 
+## Busca geral
+
+- **Ctrl+K** (ou o botão **Buscar** no topo de qualquer tela) abre a busca de clientes, processos e tarefas.
+- Ignora acentos e maiúsculas; CPF/CNPJ, telefone e número do processo podem ser digitados com ou sem pontuação. Também encontra o processo pela parte contrária ou pelo nome do cliente.
+- Setas ↑ ↓ escolhem, **Enter** abre, **Esc** fecha.
+
 ## Testes automáticos
 
 ```powershell
@@ -198,6 +204,7 @@ src/main/java/br/com/projetoadv/
   biblioteca/   API /api/biblioteca (documentos do escritório, preenchimento de .docx com {{campos}})
   prazo/        CalendarioForense (dias úteis, feriados, recesso) e API /api/feriados, /api/prazos/somar
   historico/    Auditoria (grava o histórico ouvindo o Hibernate) e API /api/historico
+  busca/        API /api/busca (busca geral do Ctrl+K)
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (gravação automática do H2 no disco)
 src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico)
@@ -209,6 +216,7 @@ src/main/resources/static/
   assets/js/icones.js       ícones SVG usados nas telas
   assets/js/buscaCliente.js campo de busca de cliente reutilizável (sugestões + cadastro rápido)
   assets/js/historico.js    lista do histórico de alterações (ficha do cliente, processo e tela geral)
+  assets/js/buscaGeral.js   busca geral (Ctrl+K)
   assets/js/app.js          rotas; assets/js/pages/*.js = uma página por módulo
 ```
 
