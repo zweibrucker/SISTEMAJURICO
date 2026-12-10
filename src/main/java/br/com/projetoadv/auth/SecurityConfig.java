@@ -39,7 +39,7 @@ public class SecurityConfig {
                 // Somente o necessario para a tela de login fica publico
                 .requestMatchers("/login.html", "/assets/css/**", "/assets/img/**", "/assets/fonts/**", "/assets/js/login.js",
                         "/assets/js/api.js", "/assets/js/util.js",
-                        "/favicon.ico", "/error", "/api/auth/cadastro", "/api/auth/csrf").permitAll()
+                        "/favicon.ico", "/error", "/api/auth/cadastro", "/api/auth/csrf", "/api/auth/senha/**").permitAll()
                 .requestMatchers("/api/usuarios/**").hasRole("GESTOR")
                 // Excluir cliente ou processo inteiro: somente gestor
                 .requestMatchers(HttpMethod.DELETE, "/api/clientes/*", "/api/processos/*").hasRole("GESTOR")

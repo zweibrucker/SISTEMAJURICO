@@ -126,8 +126,9 @@ async function atualizar(botao, depois) {
 function formularioChave(depois) {
   const { el, fechar, erro } = abrirModal(`
     <h2>Chave de acesso do DataJud</h2>
-    <p class="subtitulo">É a chave pública que o CNJ divulga em datajud-wiki.cnj.jus.br/api-publica/acesso
-      (o CNJ troca de tempos em tempos). Copie o texto que vem depois de "APIKey".</p>
+    <p class="subtitulo">O sistema já busca sozinho a chave pública que o CNJ divulga em datajud-wiki.cnj.jus.br/api-publica/acesso
+      sempre que a atual é recusada. Use este campo só se o CNJ informar uma chave por outro meio.
+      Copie o texto que vem depois de "APIKey".</p>
     <div id="modal-erro"></div>
     <form class="form" novalidate>
       <label>Chave <input type="text" name="chave" maxlength="400" autocomplete="off" spellcheck="false"></label>

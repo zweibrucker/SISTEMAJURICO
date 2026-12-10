@@ -32,6 +32,10 @@ Abra http://localhost:8080. O Maven é baixado sozinho pelo wrapper, então só 
   - aprovar, desativar e definir gestores. O gestor não pode excluir, desativar ou mudar o acesso da própria conta.
 - Quem for excluído, desativado ou tiver a função ou o acesso alterados **é desconectado na hora**.
 - As senhas são guardadas com bcrypt e precisam ter no mínimo 8 caracteres. A sessão fica no cookie, com proteção CSRF.
+- **Esqueci minha senha:** na tela de login, a pessoa informa o e-mail e recebe um link de uso único, válido por 30 minutos, para criar uma senha nova. A resposta é a mesma exista ou não a conta (não revela quem está cadastrado). Só o resumo (SHA-256) do código do link fica no banco.
+  - **Conta de envio:** configure por variáveis de ambiente (nunca no código): `SPRING_MAIL_HOST` (ex.: smtp.gmail.com), `SPRING_MAIL_PORT` (587), `SPRING_MAIL_USERNAME` e `SPRING_MAIL_PASSWORD` (no Gmail, uma "senha de app"). O endereço do link vem de `jura.endereco`.
+  - Sem conta de envio configurada, a tela avisa e orienta a pedir à gestora, que pode definir uma senha nova em Colaboradores.
+- **Proteção do banco H2:** encerrar o sistema à força (processo finalizado, queda de energia) pode deixar o arquivo num estado em que o H2 volta para uma versão antiga ao ser aberto e fechado. A cada início, antes de abrir o banco, o sistema guarda uma cópia bruta em `data/recuperacao/antes-da-abertura.mv.db`, confere se o banco foi revertido e, se foi, o reconstrói com os dados mais novos (o arquivo anterior fica guardado na mesma pasta).
 - **Console do banco:** http://localhost:8080/h2-console. Use a JDBC URL `jdbc:h2:file:./data/escritorio`, usuário `sa` e senha vazia.
 
 ## Hospedagem (futuro)
@@ -196,7 +200,7 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
   - Aparecem no card **Movimentações nos tribunais** da página do processo, com o botão **Consultar agora**.
   - Na primeira consulta de um processo o histórico entra como já lido; depois, só o que é novo vira alerta.
   - Processos em segredo de justiça não estão na base pública do CNJ.
-  - Precisa da **chave pública do CNJ** (datajud-wiki.cnj.jus.br/api-publica/acesso), que o CNJ troca de tempos em tempos. A gestora cola a chave em **Intimações → Chave de acesso**. Se a chave for recusada, o aviso aparece na própria tela.
+  - Precisa da **chave pública do CNJ** (datajud-wiki.cnj.jus.br/api-publica/acesso), que o CNJ troca de tempos em tempos. Quando a chave é recusada, o sistema busca sozinho a chave publicada na wiki do CNJ e tenta de novo. Se o CNJ informar a chave por outro meio, a gestora pode colá-la em **Intimações → Chave de acesso**.
 - **Quando consulta:** sozinho às **7h e às 13h** (`jura.tribunais.cron` no application.properties) e pelo botão **Atualizar agora** da tela Intimações.
 
 ## Testes automáticos
@@ -218,7 +222,7 @@ src/main/java/br/com/projetoadv/
                 (getters/setters gerados pelo Lombok: @Getter e @Setter)
   repository/   acesso ao banco (Spring Data JPA)
                 Controllers e serviços recebem as dependências pelo construtor gerado com @RequiredArgsConstructor (Lombok).
-  auth/         Spring Security, login/cadastro (/api/auth), colaboradores (/api/colaboradores, /api/usuarios)
+  auth/         Spring Security, login/cadastro (/api/auth), esqueci minha senha (/api/auth/senha), colaboradores (/api/colaboradores, /api/usuarios)
   agenda/       API /api/agenda (atividades) e /api/processos/opcoes
   cliente/      API /api/clientes (lista, ficha, cadastro, busca), atendimentos e arquivos do cliente
   processo/     API /api/processos (cadastro e ficha do processo)
@@ -235,8 +239,8 @@ src/main/java/br/com/projetoadv/
   relatorio/    RelatorioService (financeiro, tarefas, processos), Planilha (gera o .xlsx) e API /api/relatorios
   tribunal/     Djen e Datajud (clientes das APIs públicas), Tribunais (consulta e agendamento 7h/13h) e API /api/tribunais
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
-                GravacaoH2 (gravação automática do H2 no disco)
-src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações)
+                GravacaoH2 (proteção contra reversão do H2 e gravação automática no disco)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações, V5 = links de nova senha)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)

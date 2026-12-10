@@ -159,19 +159,31 @@ public class Tribunais {
 
     int atualizarMovimentacoes(List<Processo> lista, boolean gravarStatus) {
         String chave = chave();
+        if (chave == null) chave = chaveNovaDaWiki(null);
         if (chave == null) {
             if (gravarStatus) gravarDatajud("Chave de acesso do DataJud não configurada.");
             return 0;
         }
         int novas = 0, falhas = 0;
         String erro = null;
-        for (Processo proc : lista) {
+        boolean buscouNaWiki = false;
+        for (int i = 0; i < lista.size(); i++) {
+            Processo proc = lista.get(i);
             String digitos = Documentos.digitos(proc.getNumero());
             if (Datajud.tribunal(digitos) == null) continue;
             try {
                 novas += gravarMovimentos(proc, datajud.movimentos(digitos, chave));
             } catch (Datajud.ChaveRecusada e) {
-                erro = e.getMessage();
+                // O CNJ troca a chave de tempos em tempos: busca a publicada na wiki e tenta de novo uma vez
+                String nova = buscouNaWiki ? null : chaveNovaDaWiki(chave);
+                buscouNaWiki = true;
+                if (nova != null) {
+                    chave = nova;
+                    i--;
+                    continue;
+                }
+                erro = e.getMessage() + " O sistema confere a chave publicada na wiki do CNJ a cada consulta "
+                        + "e passa a usar a nova assim que ela for trocada.";
                 break;
             } catch (Json.Falha e) {
                 falhas++;
@@ -212,6 +224,20 @@ public class Tribunais {
 
     private static String chaveMov(LocalDateTime quando, Integer codigo, String nome) {
         return quando.withNano(0) + "|" + codigo + "|" + nome;
+    }
+
+    /** Chave publicada na wiki do CNJ, se for diferente da atual (e entao ja fica gravada). */
+    private String chaveNovaDaWiki(String atual) {
+        try {
+            String publicada = datajud.chavePublicada();
+            if (publicada == null || publicada.equals(atual)) return null;
+            gravar(CHAVE_DATAJUD, publicada);
+            log.info("DataJud: usando a chave nova publicada pelo CNJ na wiki");
+            return publicada;
+        } catch (Json.Falha e) {
+            log.warn("DataJud: não foi possível ler a chave na wiki do CNJ: {}", e.getMessage());
+            return null;
+        }
     }
 
     private void gravarDatajud(String erro) {

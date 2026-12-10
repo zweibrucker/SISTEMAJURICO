@@ -55,6 +55,24 @@ public class Datajud {
         };
     }
 
+    static final String WIKI = "https://datajud-wiki.cnj.jus.br/api-publica/acesso/";
+    private static final java.util.regex.Pattern CHAVE_NA_WIKI =
+            java.util.regex.Pattern.compile("APIKey\\s+([A-Za-z0-9+/=_-]{20,})");
+
+    /** Chave publica que o CNJ divulga na wiki do DataJud (null se nao encontrar). */
+    public String chavePublicada() {
+        return chaveNaPagina(Json.pagina(WIKI));
+    }
+
+    /** Procura a chave depois do trecho "APIKey atual" (a pagina tambem mostra exemplos do formato). */
+    static String chaveNaPagina(String html) {
+        if (html == null) return null;
+        String texto = org.springframework.web.util.HtmlUtils.htmlUnescape(html.replaceAll("<[^>]*>", " ")).replaceAll("\\s+", " ");
+        int inicio = texto.indexOf("APIKey atual");
+        var m = CHAVE_NA_WIKI.matcher(texto);
+        return m.find(Math.max(inicio, 0)) ? m.group(1) : null;
+    }
+
     /** Movimentos do processo em todos os graus encontrados. Lista vazia se o tribunal nao tem o processo. */
     public List<Movimento> movimentos(String digitos, String chave) {
         String tribunal = tribunal(digitos);

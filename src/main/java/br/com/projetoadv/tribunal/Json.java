@@ -43,6 +43,20 @@ final class Json {
         }
     }
 
+    /** Pagina de texto/HTML (ex.: a wiki do CNJ com a chave publica do DataJud). */
+    static String pagina(String url) {
+        try {
+            var r = HTTP.send(para(url).timeout(Duration.ofSeconds(30)).GET().build(), HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() / 100 != 2) throw new Falha(r.statusCode(), "A página respondeu com erro " + r.statusCode() + ".");
+            return r.body();
+        } catch (java.io.IOException e) {
+            throw new Falha(0, "Sem conexão com a página (" + e.getClass().getSimpleName() + ").");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Falha(0, "Consulta interrompida.");
+        }
+    }
+
     static HttpRequest.Builder para(String url) {
         return HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "Jura/1.0");
     }

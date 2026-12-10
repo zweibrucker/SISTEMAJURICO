@@ -36,6 +36,14 @@ class TribunaisLeituraTest {
     }
 
     @Test
+    void chaveNaPaginaDaWiki() {
+        String html = "<p>utilize o formato \"Authorization: APIKey [Chave Pública]\"</p>"
+                + "<p><strong>APIKey atual</strong>: <code>Authorization: APIKey cDZHYzlZa0JadVREZDJC==</code></p>";
+        assertThat(Datajud.chaveNaPagina(html)).isEqualTo("cDZHYzlZa0JadVREZDJC==");
+        assertThat(Datajud.chaveNaPagina("<p>nada aqui</p>")).isNull();
+    }
+
+    @Test
     void textoDoDiarioSemHtml() {
         String html = "<p>Fica <b>intimada</b> a parte&nbsp;autora.</p><br>Prazo: 15 dias &amp; custas.<table><tr><td>A</td><td>B</td></tr></table>";
         assertThat(Djen.textoSimples(html)).isEqualTo("Fica intimada a parte autora.\n\nPrazo: 15 dias & custas.A B");

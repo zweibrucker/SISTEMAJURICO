@@ -113,6 +113,20 @@ class TribunaisApiTest extends TesteApi {
     }
 
     @Test
+    void chaveRecusadaBuscaANovaNaWikiETentaDeNovo() throws Exception {
+        long proc = novoProcesso("0007005-55.2026.8.26.0100");
+        when(datajud.movimentos(anyString(), eq("chave-de-teste"))).thenThrow(new Datajud.ChaveRecusada());
+        when(datajud.movimentos(eq("00070055520268260100"), eq("chave-da-wiki"))).thenReturn(List.of(
+                new Datajud.Movimento(LocalDateTime.of(2026, 6, 1, 8, 0), 26, "Distribuído", null)));
+        when(datajud.chavePublicada()).thenReturn("chave-da-wiki");
+
+        como(GESTORA, post("/api/tribunais/processos/" + proc + "/atualizar", "")).andExpect(status().isOk());
+        assertThat(movimentacoes.existsByProcessoId(proc)).isTrue();
+        assertThat(configuracoes.findById(Tribunais.CHAVE_DATAJUD).orElseThrow().getValor()).isEqualTo("chave-da-wiki");
+        configuracoes.deleteById(Tribunais.CHAVE_DATAJUD); // volta a chave dos testes
+    }
+
+    @Test
     void numeroForaDoPadraoCnjNaoConsulta() throws Exception {
         long proc = novoProcesso("123/2020");
         como(GESTORA, get("/api/tribunais/processos/" + proc)).andExpect(jsonPath("$.consultavel").value(false));

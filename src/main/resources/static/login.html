@@ -38,6 +38,30 @@
           <input type="password" name="senha" autocomplete="current-password" required>
         </label>
         <button type="submit" class="btn btn-primario">Entrar</button>
+        <button type="button" class="link-discreto" id="btn-esqueci">Esqueci minha senha</button>
+      </form>
+
+      <!-- Esqueci minha senha: pede o link por e-mail -->
+      <form id="form-esqueci" class="form" hidden novalidate>
+        <label>E-mail
+          <input type="email" name="email" autocomplete="username" required>
+        </label>
+        <button type="submit" class="btn btn-primario">Enviar link</button>
+        <button type="button" class="link-discreto" data-voltar>Voltar para entrar</button>
+      </form>
+
+      <!-- Senha nova (aberto pelo link do e-mail: login.html?redefinir=...) -->
+      <form id="form-redefinir" class="form" hidden novalidate>
+        <div class="linha-2">
+          <label>Senha nova
+            <input type="password" name="senha" autocomplete="new-password" minlength="8" required>
+          </label>
+          <label>Confirmar senha
+            <input type="password" name="confirmar" autocomplete="new-password" minlength="8" required>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primario">Salvar senha nova</button>
+        <button type="button" class="link-discreto" data-voltar>Voltar para entrar</button>
       </form>
 
       <!-- Criar conta -->
