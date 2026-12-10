@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Jura</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="tela-login">
+  <aside class="login-arte">
+    <div class="brand">
+      <span class="brand-name">Jura<span class="brand-sub">Gestão jurídica</span></span>
+    </div>
+    <p class="login-frase">Cada prazo cumprido,<br><em>cada cliente bem cuidado.</em></p>
+    <span class="login-rodape">Júlia Raiane Lima · Advocacia</span>
+  </aside>
+
+  <main class="login-painel">
+    <div class="login-box">
+      <img class="login-logo" src="assets/img/logo.png" alt="Júlia Raiane Lima — Advogada">
+      <h1 id="login-titulo">Bem-vindo</h1>
+      <p class="subtitulo" id="login-subtitulo">Entre com seu e-mail e senha.</p>
+
+      <div class="abas">
+        <button type="button" class="aba ativa" data-aba="entrar">Entrar</button>
+        <button type="button" class="aba" data-aba="cadastro">Criar conta</button>
+      </div>
+
+      <div id="mensagem" class="mensagem" hidden></div>
+
+      <!-- Entrar -->
+      <form id="form-entrar" class="form">
+        <label>E-mail
+          <input type="email" name="email" autocomplete="username" required autofocus>
+        </label>
+        <label>Senha
+          <input type="password" name="senha" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn btn-primario">Entrar</button>
+      </form>
+
+      <!-- Criar conta -->
+      <form id="form-cadastro" class="form" hidden novalidate>
+        <div class="funcoes">
+          <label class="funcao"><input type="radio" name="perfil" value="ADVOGADO" checked>Advogado(a)</label>
+          <label class="funcao"><input type="radio" name="perfil" value="ADMIN">Administrativo</label>
+        </div>
+
+        <label>Nome completo
+          <input type="text" name="nome" autocomplete="name" required>
+        </label>
+
+        <label data-so="ADMIN">CPF
+          <input type="text" name="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14">
+        </label>
+
+        <div class="linha-uf">
+          <label><span id="rotulo-uf">OAB · Estado</span>
+            <select name="uf" required></select>
+          </label>
+          <label><span id="rotulo-oab">OAB · Número</span>
+            <input type="text" name="oabNumero" placeholder="123.456" maxlength="15">
+          </label>
+        </div>
+
+        <div class="linha-2">
+          <label>E-mail
+            <input type="email" name="email" autocomplete="email" required>
+          </label>
+          <label>Telefone
+            <input type="tel" name="telefone" autocomplete="tel" placeholder="(11) 90000-0000" maxlength="15" required>
+          </label>
+        </div>
+
+        <div class="linha-2">
+          <label>Senha
+            <input type="password" name="senha" autocomplete="new-password" minlength="8" required>
+          </label>
+          <label>Confirmar senha
+            <input type="password" name="confirmar" autocomplete="new-password" minlength="8" required>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primario">Criar conta</button>
+        <p class="nota">Novas contas são liberadas após aprovação do gestor do escritório.</p>
+      </form>
+    </div>
+  </main>
+
+  <script type="module" src="assets/js/login.js"></script>
+</body>
+</html>

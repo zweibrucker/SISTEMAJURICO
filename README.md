@@ -1,0 +1,197 @@
+# Jura — Gestão Jurídica
+
+Sistema interno do escritório **Júlia Raiane Lima · Advocacia** (5 advogados + recepção).
+O nome **Jura** junta **Jú**lia + **Ra**iane e lembra o juramento da advocacia.
+
+**Marca:** a logo original fica em `docs/marca/logo-original.png`. As versões usadas pelas telas, com fundo transparente, ficam em `assets/img/`:
+`logo.png` (logo completa), `monograma.png` (azul), `monograma-claro.png` (para o fundo escuro) e `favicon.png`.
+Cores: tinta #0c0636, creme #ececdd, névoa #d9d9db e ouro #d7bd88 (o traço da logo, usado só em detalhes).
+Backend em **Java 21 + Spring Boot**, frontend em **JavaScript puro** servido pelo próprio Spring.
+
+## Como rodar
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Abra http://localhost:8080. O Maven é baixado sozinho pelo wrapper, então só é preciso ter o Java 21 instalado.
+
+- **Banco local:** H2 em arquivo, na pasta `./data`. Para zerar, pare o sistema e apague essa pasta.
+
+## Login e contas
+
+- O cadastro pede dados diferentes para cada função:
+  - **Advogado(a):** nome completo, OAB (estado e número), e-mail e telefone.
+  - **Administrativo:** nome, CPF (com validação), estado, OAB (opcional), e-mail e telefone.
+- A **primeira pessoa a criar conta** entra direto e vira **gestor**.
+- As **contas seguintes** ficam "aguardando aprovação" até um gestor aprovar em **Colaboradores**.
+- A página **Colaboradores** mostra os cartões dos advogados e do administrativo para todos. O gestor também vê o CPF e os cadastros pendentes, e pode:
+  - **editar** os dados de qualquer pessoa (inclusive os próprios) e definir uma nova senha;
+  - **excluir** um colaborador. Se ele já tiver processos, tarefas ou agenda vinculados, a exclusão é recusada e o sistema orienta a desativar a conta;
+  - aprovar, desativar e definir gestores. O gestor não pode excluir, desativar ou mudar o acesso da própria conta.
+- Quem for excluído, desativado ou tiver a função ou o acesso alterados **é desconectado na hora**.
+- As senhas são guardadas com bcrypt e precisam ter no mínimo 8 caracteres. A sessão fica no cookie, com proteção CSRF.
+- **Console do banco:** http://localhost:8080/h2-console. Use a JDBC URL `jdbc:h2:file:./data/escritorio`, usuário `sa` e senha vazia.
+
+## Hospedagem (futuro)
+
+```powershell
+.\mvnw.cmd package
+java -jar target\escritorio-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+```
+No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` e `DB_PASSWORD`.
+
+## Agenda
+
+- À esquerda fica a **agenda do dia**, em forma de checklist: marque o círculo para concluir uma atividade.
+- À direita fica o **calendário mensal**, e no topo um resumo do mês: planejadas, concluídas (%), pendentes de dias passados, audiências e prazos.
+- **Clicar num dia** abre um resumo das atividades daquele dia, com os botões **Abrir atividade** e **Ver processo**.
+- Tipos de atividade: Audiência, Prazo, Reunião, Diligência, Tarefa e Outro. Cada tipo tem uma cor.
+- O filtro de responsável permite ver todas as atividades, só as suas ou as de um colaborador.
+- **Sem choque de horário:** a mesma pessoa não pode ter duas atividades no mesmo horário. Pessoas diferentes podem.
+  - Uma atividade sem horário de término ocupa 1 hora.
+  - Atividades do tipo **Prazo** não ocupam horário, porque são só marcação de vencimento.
+  - No formulário, um painel mostra os horários **ocupados** do responsável naquele dia, os horários **livres** (das 07:00 às 20:00, a cada 30 min; clique para escolher) e avisa na hora quando há choque. O servidor também recusa o choque.
+- **Tarefas na agenda:** o **prazo fatal** (em vermelho) e o **prazo final** (em dourado) de cada tarefa aparecem no dia correspondente, no topo da lista do dia, sem horário.
+  - Clicar abre a tarefa. O círculo conclui a tarefa.
+  - Com o filtro de responsável, aparecem as tarefas em que a pessoa é responsável ou envolvida.
+  - Os prazos fatais das tarefas entram na contagem de "Prazos" do mês.
+- **Dashboard:** o quadro "Agenda de hoje" mostra só as atividades do dia e as tarefas que vencem hoje.
+- **Cliente na atividade:** digite o nome e o sistema sugere os clientes cadastrados (a busca ignora acentos). Se o cliente não existir, escolha **"Cadastrar 'Nome'"** para criar um cadastro rápido, que poderá ser completado depois.
+  - Com um cliente escolhido, o campo Processo mostra só os processos dele.
+  - Ao escolher um processo, o cliente é preenchido automaticamente.
+
+## Clientes
+
+- **Lista** (`#/clientes`): busca por nome, CPF/CNPJ, telefone ou e-mail. Clientes sem documento ou sem contato aparecem como "Cadastro incompleto". Clique no nome (ou na linha) para abrir a ficha.
+- **Cadastro** (botão "Novo cliente" ou "Editar cadastro"): pessoa física ou jurídica. Só o nome é obrigatório.
+  - PF: CPF, RG e órgão emissor, nascimento, estado civil, nacionalidade, profissão, nome da mãe.
+  - PJ: CNPJ, nome fantasia, inscrição estadual, representante legal.
+  - Contato, endereço (o CEP preenche rua, bairro, cidade e UF pelo serviço público ViaCEP) e dados bancários para repasses.
+  - CPF e CNPJ são validados e não podem se repetir.
+- **Ficha do cliente** (`#/clientes/{id}/{aba}`), com as abas:
+  - **Visão geral:** todos os dados, números do cliente e próximas atividades da agenda.
+  - **Agenda:** atividades do cliente, as próximas e as anteriores, incluindo as vinculadas a processos dele. "Nova atividade" abre a agenda com o cliente já preenchido.
+  - **Processos:** lista e cadastro; o número abre a página do processo.
+  - **Atendimentos:** histórico de reuniões, ligações, WhatsApp, e-mails e anotações internas.
+  - **Tarefas:** o que precisa ser feito, para quem, com prazo, prioridade e status.
+  - **Arquivos:** envio por clique ou arrastando (até 25 MB por arquivo). PDF e imagens abrem no navegador; os demais são baixados. Os arquivos ficam em `./data/arquivos` com nome aleatório.
+  - **Cálculos:** atualização de valores (correção acumulada, juros simples ou compostos ao mês, multa e honorários). O resultado aparece enquanto você digita e pode ser salvo no cliente.
+  - **Financeiro:** entradas e saídas (honorários, acordos, custas, repasses…), por processo ou gerais. Mostra recebido, a receber, atrasado, saídas pagas e a pagar, saldo, e a conta bancária do cliente.
+- **Página do processo** (`#/processos/{id}`): dados, próximo prazo, financeiro, tarefas e atividades da agenda daquele processo. É para ela que o botão "Ver processo" da agenda leva.
+- **Excluir** cliente ou processo é só para gestores, e só é permitido quando não há nada vinculado. Para processos encerrados, use o status Arquivado ou Encerrado.
+
+> **Backup:** além do banco (`./data/escritorio.mv.db`), copie a pasta `./data/arquivos`.
+
+## Tarefas
+
+- **Quadro** (`#/tarefas`): três colunas, **Pendentes**, **Em processo** e **Concluídas**. Arraste o cartão para mudar o status.
+  - Visões: *Minhas* (sou responsável ou envolvido), *Que enviei* (criadas por mim) e *Todas*. A busca procura por tarefa, cliente, processo ou pessoa.
+  - Os cartões vêm ordenados pelo prazo fatal (depois o prazo final). Mostram o modelo, a prioridade, o alerta de prazo, o cliente e o processo, o progresso das subtarefas, os comentários, os arquivos e os envolvidos.
+  - As concluídas ficam no quadro por 30 dias. Marque "Mostrar concluídas há mais de 30 dias" para ver o histórico.
+- **Modelos da advocacia** (18):
+  - Petições: inicial, contestação, réplica, manifestação.
+  - Trabalhista: defesa, recurso ordinário.
+  - Recursos: apelação, agravo, embargos de declaração, contrarrazões.
+  - Audiências e execução: preparação de audiência, cumprimento de sentença, cálculos.
+  - Escritório: atendimento inicial, contrato, notificação, parecer, diligência.
+
+  Escolher um modelo preenche o título, a descrição, a prioridade, as subtarefas e os prazos sugeridos.
+- **Prazos:**
+  - *Data de início*.
+  - *Prazo final*: a meta interna.
+  - *Prazo fatal*: o limite. O sistema não aceita um prazo final depois do fatal. O cartão fica vermelho quando faltam 3 dias ou menos para o fatal.
+  - A sugestão dos modelos conta dias úteis sem feriados. Confira sempre no caso concreto.
+- **Detalhe da tarefa** (clique no cartão):
+  - Status, descrição e subtarefas com barra de progresso.
+  - Arquivos anexados, até 25 MB cada, guardados em `./data/arquivos`.
+  - **Comentários em formato de chat**: Enter envia, e as mensagens novas dos colegas aparecem sozinhas a cada 10 s.
+- **Quem pode excluir:**
+  - A tarefa: quem criou, o responsável ou um gestor.
+  - Um comentário: o autor ou um gestor.
+- A mesma tarefa aparece na aba Tarefas do cliente e na página do processo.
+
+## Alertas
+
+- A página **Alertas** reúne tudo o que vence:
+  - **Processos ativos:** o próximo prazo do processo.
+  - **Tarefas em aberto:** o prazo fatal, que é o prazo principal. O prazo final entra quando chega o dia dele, ou quando a tarefa não tem prazo fatal.
+  - **Agenda:** prazos, audiências e atividades que já passaram sem ser marcadas como concluídas (até 30 dias para trás).
+  - **Financeiro:** lançamentos a receber e a pagar ainda não pagos.
+- Os alertas aparecem em três grupos:
+  - **Vencidos**;
+  - **Vencem hoje**;
+  - **Próximos**, numa janela de 3, 7, 15 ou 30 dias.
+- **Meus alertas** mostra só o que é seu (responsável ou participante). **Todo o escritório** mostra tudo.
+  - Itens sem responsável, como lançamentos financeiros, contam para gestores e para a administração.
+- O número ao lado de "Alertas" no menu conta os seus alertas vencidos ou de hoje.
+- O Dashboard mostra os alertas dos próximos 7 dias.
+- **Clique num alerta para abrir o item:**
+  - uma tarefa abre o detalhe da tarefa;
+  - um item da agenda abre a agenda no dia;
+  - os demais abrem o processo ou o cliente.
+
+## Biblioteca de documentos
+
+- A página **Biblioteca** guarda os documentos do escritório: papel timbrado, contratos, petições, procurações, declarações, recibos e notificações.
+- **Gerar um documento:**
+  - Clique em **Gerar**, escolha o cliente e, se quiser, o processo e a cidade.
+  - O sistema devolve um arquivo Word (.docx) já preenchido, para revisar antes de imprimir ou assinar.
+  - A opção "Salvar uma cópia nos arquivos do cliente" guarda o documento gerado na aba Arquivos do cliente.
+  - Na ficha do cliente, aba Arquivos, o botão **Gerar documento** faz o mesmo sem sair da ficha.
+- **Seus próprios modelos:**
+  - Escreva no Word os campos entre chaves duplas, por exemplo `{{cliente_nome}}`, `{{cliente_qualificacao}}`, `{{processo_numero}}`, `{{advogado_oab}}` e `{{data_extenso}}`.
+  - A lista completa está no botão **Campos automáticos**.
+  - Um campo que não é automático, como `{{valor_honorarios}}`, vira uma pergunta na hora de gerar.
+  - Um campo sem informação sai como "____________________".
+- **Papel timbrado:** fica guardado na categoria "Papel timbrado" para baixar e usar. Para um modelo sair no papel do escritório, monte o modelo já sobre o timbrado no Word.
+- **Nova versão:** no menu ⋯ do documento, "Enviar nova versão do arquivo" troca o arquivo e mantém nome e categoria.
+- A biblioteca começa vazia: o sistema não traz modelos próprios, só os que o escritório enviar.
+- **Outros arquivos:** PDF e outros formatos podem ser guardados para consulta, mas só arquivos .docx são preenchidos automaticamente.
+- **Quem pode excluir um documento:** quem o enviou ou um gestor.
+
+## Estrutura
+
+```
+src/main/java/br/com/projetoadv/
+  model/        entidades: Usuario, Cliente, Processo, Evento (agenda), Tarefa, Atendimento, Anexo, Calculo, Lancamento, Documento
+                (getters/setters gerados pelo Lombok: @Getter e @Setter)
+  repository/   acesso ao banco (Spring Data JPA)
+                Controllers e serviços recebem as dependências pelo construtor gerado com @RequiredArgsConstructor (Lombok).
+  auth/         Spring Security, login/cadastro (/api/auth), colaboradores (/api/colaboradores, /api/usuarios)
+  agenda/       API /api/agenda (atividades) e /api/processos/opcoes
+  cliente/      API /api/clientes (lista, ficha, cadastro, busca), atendimentos e arquivos do cliente
+  processo/     API /api/processos (cadastro e ficha do processo)
+  tarefa/       API /api/tarefas (quadro, modelos, subtarefas, comentários, anexos)
+  arquivo/      Armazenamento: grava/serve arquivos enviados (clientes e tarefas)
+  calculo/      API /api/calculos/simular e cálculos salvos do cliente
+  financeiro/   API /api/clientes/{id}/financeiro e lançamentos
+  dashboard/    API /api/dashboard
+  alerta/       API /api/alertas (prazos de processos, tarefas, agenda e financeiro)
+  biblioteca/   API /api/biblioteca (documentos do escritório, preenchimento de .docx com {{campos}})
+  config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
+                AjustesBanco (ajustes de colunas antigas), GravacaoH2 (gravação automática do H2 no disco)
+src/main/resources/static/
+  login.html, index.html
+  assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)
+  assets/fonts/             fonte Manrope (hospedada no próprio sistema)
+  assets/js/modal.js        janelas: abrirModal, confirmar, aviso, excluir (confirma + exclui) e aoEnviar (envio de formulário)
+  assets/js/icones.js       ícones SVG usados nas telas
+  assets/js/buscaCliente.js campo de busca de cliente reutilizável (sugestões + cadastro rápido)
+  assets/js/app.js          rotas; assets/js/pages/*.js = uma página por módulo
+```
+
+> Os arquivos de frontend ficam em `/assets/`. Se um navegador mostrar uma versão antiga, limpe o cache uma vez (Ctrl+Shift+Del → "Imagens e arquivos em cache").
+
+## Roteiro
+
+1. ✅ Base do projeto + Dashboard
+2. ✅ Login, cadastro e aprovação de contas
+3. ✅ Agenda (agenda do dia + calendário mensal)
+4. ✅ Clientes (cadastro completo, ficha com processos, atendimentos, tarefas, arquivos, cálculos e financeiro) e página do processo
+5. ✅ Tarefas (quadro Kanban, modelos jurídicos, prazo final e fatal, subtarefas, chat de comentários e anexos)
+6. ✅ Alertas (processos, tarefas, agenda e financeiro)
+7. ✅ Biblioteca de documentos (papel timbrado e modelos do escritório preenchidos com os dados do cliente)
+8. Hospedagem
+
+> A aba Produtividade foi retirada do projeto.

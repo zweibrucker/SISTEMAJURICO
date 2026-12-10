@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jura · Júlia Raiane Lima Advocacia</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#/dashboard" aria-label="Jura: ir para o início">
+      <img class="brand-mono" src="assets/img/monograma-claro.png" alt="">
+      <span class="brand-name">Jura<span class="brand-sub">Júlia Raiane Lima</span></span>
+    </a>
+
+    <nav id="menu">
+      <a href="#/dashboard" data-rota="dashboard">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</a>
+      <a href="#/agenda" data-rota="agenda">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</a>
+      <a href="#/clientes" data-rota="clientes">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Clientes</a>
+      <a href="#/tarefas" data-rota="tarefas">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>Tarefas</a>
+      <a href="#/alertas" data-rota="alertas">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 21h4"/></svg>Alertas<span id="badge-alertas" class="nav-badge" hidden></span></a>
+      <a href="#/biblioteca" data-rota="biblioteca">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 4h5v16h-5z"/><path d="M16.5 5.2l4.3-1.1 3 14.6-4.3 1.1z" transform="translate(-2.5 0)"/></svg>Biblioteca</a>
+
+      <div class="menu-secao">Escritório</div>
+      <a href="#/colaboradores" data-rota="colaboradores">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14c2.2.7 3.5 2.9 3.5 6"/></svg>Colaboradores<span id="badge-colaboradores" class="nav-badge" hidden></span></a>
+    </nav>
+
+    <div class="usuario-box">
+      <div id="usuario-nome" class="usuario-nome"></div>
+      <div id="usuario-perfil" class="usuario-perfil"></div>
+      <button type="button" id="btn-sair" class="btn-sair">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Sair</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 id="titulo-pagina">Dashboard</h1>
+      <span id="data-hoje" class="data"></span>
+    </header>
+    <main id="conteudo"></main>
+  </div>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
