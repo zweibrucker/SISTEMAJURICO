@@ -125,21 +125,6 @@ export function diasAte(iso) {
 }
 
 /**
- * Soma (ou subtrai, se n < 0) dias uteis a uma data ISO, pulando sabados e domingos.
- * Nao considera feriados: confira sempre o prazo no caso concreto.
- */
-export function somarDiasUteis(iso, n) {
-  const d = toDate(iso);
-  const passo = n < 0 ? -1 : 1;
-  let faltam = Math.abs(n);
-  while (faltam > 0) {
-    d.setDate(d.getDate() + passo);
-    if (d.getDay() !== 0 && d.getDay() !== 6) faltam--;
-  }
-  return isoData(d);
-}
-
-/**
  * Etiqueta do prazo mais critico de uma tarefa (fatal tem prioridade sobre o prazo final).
  * Retorna '' se concluida ou sem prazos.
  */

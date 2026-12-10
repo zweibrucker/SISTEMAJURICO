@@ -43,6 +43,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/usuarios/**").hasRole("GESTOR")
                 // Excluir cliente ou processo inteiro: somente gestor
                 .requestMatchers(HttpMethod.DELETE, "/api/clientes/*", "/api/processos/*").hasRole("GESTOR")
+                // Feriados: todos consultam, so o gestor cadastra/exclui
+                .requestMatchers(HttpMethod.POST, "/api/feriados/**").hasRole("GESTOR")
+                .requestMatchers(HttpMethod.PUT, "/api/feriados/**").hasRole("GESTOR")
+                .requestMatchers(HttpMethod.DELETE, "/api/feriados/**").hasRole("GESTOR")
                 .anyRequest().authenticated())
 
             .formLogin(form -> form

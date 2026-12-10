@@ -11,6 +11,7 @@ import { renderProcesso } from './pages/processo.js';
 import { renderTarefas } from './pages/tarefas.js';
 import { renderAlertas } from './pages/alertas.js';
 import { renderBiblioteca } from './pages/biblioteca.js';
+import { renderFeriados } from './pages/feriados.js';
 
 // Cada rota recebe (elemento, parametro, extra) — ex.: #/clientes/5/financeiro -> "5", "financeiro"
 const rotas = {
@@ -22,6 +23,7 @@ const rotas = {
   alertas:       { titulo: 'Alertas',       render: renderAlertas },
   biblioteca:    { titulo: 'Biblioteca',    render: renderBiblioteca },
   colaboradores: { titulo: 'Colaboradores', render: renderColaboradores },
+  feriados:      { titulo: 'Feriados',      render: renderFeriados },
 };
 
 const conteudo = document.getElementById('conteudo');

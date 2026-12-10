@@ -151,6 +151,25 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - **Outros arquivos:** PDF e outros formatos podem ser guardados para consulta, mas só arquivos .docx são preenchidos automaticamente.
 - **Quem pode excluir um documento:** quem o enviou ou um gestor.
 
+## Feriados e contagem de prazos
+
+- A sugestão de prazo dos modelos de tarefa conta **dias úteis no servidor** (`/api/prazos/somar`), pulando:
+  - sábados e domingos;
+  - feriados nacionais fixos e os móveis calculados pela Páscoa (Carnaval, Sexta-feira Santa, Corpus Christi);
+  - o **recesso forense de 20/12 a 20/01** (CPC, art. 220);
+  - os feriados locais e suspensões de expediente cadastrados em **Feriados**.
+- O Carnaval conta como dia sem expediente por padrão; o gestor pode desligar na tela Feriados.
+- Só o gestor cadastra e exclui feriados locais; todos consultam. A agenda mostra os feriados e o recesso.
+
+## Testes automáticos
+
+```powershell
+.\mvnw.cmd test
+```
+
+- Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real.
+- `TesteApi` é a base dos testes da API: sobe o sistema e cria uma gestora e uma colaboradora de teste.
+
 ## Estrutura
 
 ```
@@ -170,9 +189,10 @@ src/main/java/br/com/projetoadv/
   dashboard/    API /api/dashboard
   alerta/       API /api/alertas (prazos de processos, tarefas, agenda e financeiro)
   biblioteca/   API /api/biblioteca (documentos do escritório, preenchimento de .docx com {{campos}})
+  prazo/        CalendarioForense (dias úteis, feriados, recesso) e API /api/feriados, /api/prazos/somar
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (gravação automática do H2 no disco)
-src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)

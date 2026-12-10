@@ -1,6 +1,6 @@
 // Formulario (modal) de tarefa: modelos da advocacia, prazos (inicio, final, fatal), envolvidos, cliente e processo.
 import { api } from './api.js';
-import { esc, nome, hojeISO, somarDiasUteis, fmtData } from './util.js';
+import { esc, nome, hojeISO, fmtData } from './util.js';
 import { usuarioAtual } from './app.js';
 import { abrirModal, aoEnviar } from './modal.js';
 import { campoCliente } from './buscaCliente.js';
@@ -62,7 +62,7 @@ export async function formularioTarefa({ tarefa = null, cliente = null, processo
         <label><span>Prazo final <span class="opcional">(meta)</span></span><input type="date" name="prazo" value="${esc(t?.prazo ?? '')}"></label>
         <label class="rotulo-fatal"><span>Prazo fatal <span class="opcional">(limite)</span></span><input type="date" name="prazoFatal" value="${esc(t?.prazoFatal ?? '')}"></label>
       </div>
-      <p class="nota">O prazo final é a meta interna; o <strong>prazo fatal</strong> é o limite que não pode ser ultrapassado. A sugestão dos modelos conta dias úteis sem feriados — confira no caso concreto.</p>
+      <p class="nota">O prazo final é a meta interna; o <strong>prazo fatal</strong> é o limite que não pode ser ultrapassado. A sugestão dos modelos conta dias úteis, pulando feriados nacionais, o recesso forense (20/12 a 20/01) e os feriados locais cadastrados em Feriados — confira no caso concreto.</p>
 
       <div class="linha-2">
         <label>Responsável
@@ -125,12 +125,14 @@ export async function formularioTarefa({ tarefa = null, cliente = null, processo
 
   // Modelo: preenche titulo, descricao, prioridade, subtarefas e prazos sugeridos
   let tituloDoModelo = '';
-  const aplicarPrazosDoModelo = (m) => {
+  // Dias uteis contados pelo servidor: pula fins de semana, feriados, recesso (20/12 a 20/01) e feriados locais
+  const somarDiasUteis = async (data, dias) => (await api.get(`/api/prazos/somar?data=${data}&dias=${dias}`)).data;
+  const aplicarPrazosDoModelo = async (m) => {
     if (!m?.diasFatal || !f.dataInicio.value) return;
-    f.prazoFatal.value = somarDiasUteis(f.dataInicio.value, m.diasFatal);
-    f.prazo.value = m.folga ? somarDiasUteis(f.prazoFatal.value, -m.folga) : f.prazoFatal.value;
+    f.prazoFatal.value = await somarDiasUteis(f.dataInicio.value, m.diasFatal);
+    f.prazo.value = m.folga ? await somarDiasUteis(f.prazoFatal.value, -m.folga) : f.prazoFatal.value;
   };
-  f.modelo?.addEventListener('change', () => {
+  f.modelo?.addEventListener('change', async () => {
     const m = modelos.find((x) => x.id === f.modelo.value);
     const fundamento = el.querySelector('[data-fundamento]');
     if (!m) { fundamento.hidden = true; return; }
@@ -140,7 +142,7 @@ export async function formularioTarefa({ tarefa = null, cliente = null, processo
     if (!f.descricao.value.trim()) f.descricao.value = m.descricao;
     f.prioridade.value = m.prioridade;
     f.subtarefas.value = m.subtarefas.join('\n');
-    aplicarPrazosDoModelo(m);
+    await aplicarPrazosDoModelo(m);
     fundamento.hidden = !m.fundamento;
     fundamento.innerHTML = m.fundamento ? `<strong>Prazo legal:</strong> ${esc(m.fundamento)}${f.prazoFatal.value ? ` → fatal sugerido em ${fmtData(f.prazoFatal.value)}` : ''}` : '';
   });

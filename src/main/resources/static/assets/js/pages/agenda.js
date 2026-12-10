@@ -25,6 +25,7 @@ const estado = {
   atividades: [],
   prazosTarefas: [], // prazos fatal/final das tarefas, exibidos junto com as atividades
   colaboradores: [],
+  feriados: {}, // dias sem expediente forense: iso -> {descricao, tipo}
 };
 
 let raiz; // elemento da pagina
@@ -99,7 +100,10 @@ async function carregar() {
   const dias = diasDoCalendario();
   const params = new URLSearchParams({ de: isoData(dias[0]), ate: isoData(dias.at(-1)) });
   if (estado.responsavel) params.set('responsavel', estado.responsavel);
-  const [atividades, tarefas] = await Promise.all([api.get(`/api/agenda?${params}`), api.get(`/api/tarefas/agenda?${params}`)]);
+  const periodo = `de=${isoData(dias[0])}&ate=${isoData(dias.at(-1))}`;
+  const [atividades, tarefas, feriados] = await Promise.all([api.get(`/api/agenda?${params}`),
+    api.get(`/api/tarefas/agenda?${params}`), api.get(`/api/feriados/dias?${periodo}`)]);
+  estado.feriados = Object.fromEntries(feriados.map((d) => [d.data, d]));
   estado.atividades = atividades;
   estado.prazosTarefas = tarefas.flatMap(prazosDaTarefa);
   desenhar();
@@ -188,6 +192,7 @@ function desenharDia() {
       <span class="agenda-dia-rotulo">${hoje ? 'Agenda de hoje' : 'Agenda do dia'}</span>
       <h2>${esc(dataPorExtenso(estado.dia))}</h2>
       <span class="muted pequeno">${lista.length ? `${feitas} de ${lista.length} concluída${lista.length > 1 ? 's' : ''}` : 'Nenhuma atividade'}</span>
+      ${estado.feriados[estado.dia] ? `<div class="dia-feriado">${esc(estado.feriados[estado.dia].descricao)} · prazos não correm</div>` : ''}
     </div>
     ${lista.length ? `<ul class="checklist">${lista.map(itemChecklist).join('')}</ul>`
       : '<p class="vazio">Dia livre. Adicione uma atividade para planejar.</p>'}
@@ -243,13 +248,16 @@ function desenharCalendario() {
       ${diasDoCalendario().map((d) => {
         const iso = isoData(d);
         const lista = atividadesDoDia(iso);
+        const feriado = estado.feriados[iso];
         const classes = ['cal-dia',
           d.getMonth() !== mesAtual && 'fora',
+          feriado && 'feriado',
           iso === hoje && 'hoje',
           iso === estado.dia && 'selecionado',
           iso < hoje && 'passado'].filter(Boolean).join(' ');
         return `<div class="${classes}" data-dia="${iso}" role="button" tabindex="0" aria-label="${esc(dataPorExtenso(iso))}: ${lista.length} atividade(s)">
           <span class="cal-num">${d.getDate()}</span>
+          ${feriado ? `<span class="cal-feriado" title="${esc(feriado.descricao)}">${feriado.tipo === 'RECESSO' ? 'Recesso' : esc(feriado.descricao)}</span>` : ''}
           ${lista.slice(0, MAX_POR_DIA).map((a) => `
             <span class="cal-ativ tipo-${a.tipo} ${a.concluido ? 'feita' : ''}" title="${a.tarefa ? rotuloTipo(a) : fmtHora(a.inicio)} · ${esc(a.titulo)}${a.clienteNome ? ' · ' + esc(a.clienteNome) : ''}">
               <span class="ponto"></span><span>${esc(a.titulo)}</span>
@@ -285,6 +293,7 @@ function resumoDoDia(iso) {
   const { el, fechar } = abrirModal(`
     <span class="agenda-dia-rotulo">${lista.length} atividade${lista.length === 1 ? '' : 's'}</span>
     <h2>${esc(dataPorExtenso(iso, true))}</h2>
+    ${estado.feriados[iso] ? `<div class="dia-feriado">${esc(estado.feriados[iso].descricao)} · prazos não correm</div>` : ''}
     <div class="resumo-dia">
       ${lista.length ? lista.map((a) => `
         <div class="resumo-ativ ${a.concluido ? 'feita' : ''}">
