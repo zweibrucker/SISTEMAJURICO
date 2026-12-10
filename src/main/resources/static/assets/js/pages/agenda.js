@@ -26,7 +26,9 @@ const estado = {
   prazosTarefas: [], // prazos fatal/final das tarefas, exibidos junto com as atividades
   colaboradores: [],
   feriados: {}, // dias sem expediente forense: iso -> {descricao, tipo}
+  visao: localStorage.getItem('agenda-visao') === 'semana' ? 'semana' : 'mes', // lembrada entre visitas
 };
+const semanal = () => estado.visao === 'semana';
 
 let raiz; // elemento da pagina
 
@@ -38,10 +40,14 @@ export async function renderAgenda(el) {
   el.innerHTML = `
     <div class="agenda-barra">
       <div class="agenda-nav">
-        <button class="btn btn-icone" data-nav="-1" title="Mês anterior" aria-label="Mês anterior">${ICONE.voltar}</button>
+        <button class="btn btn-icone" data-nav="-1" title="Anterior" aria-label="Anterior">${ICONE.voltar}</button>
         <h2 id="mes-titulo"></h2>
-        <button class="btn btn-icone" data-nav="1" title="Próximo mês" aria-label="Próximo mês">${ICONE.seta}</button>
+        <button class="btn btn-icone" data-nav="1" title="Próximo" aria-label="Próximo">${ICONE.seta}</button>
         <button class="btn btn-peq" data-nav="hoje">Hoje</button>
+        <div class="segmentos" role="group" aria-label="Visão">
+          <button type="button" class="segmento" data-visao="mes">Mês</button>
+          <button type="button" class="segmento" data-visao="semana">Semana</button>
+        </div>
       </div>
       <div class="agenda-filtros">
         <select id="filtro-resp" class="select-limpo" aria-label="Responsável">
@@ -66,9 +72,21 @@ export async function renderAgenda(el) {
     if (b.dataset.nav === 'hoje') {
       estado.mes = primeiroDoMes(new Date());
       estado.dia = hojeISO();
+    } else if (semanal()) {
+      const d = toDate(estado.dia);
+      d.setDate(d.getDate() + 7 * Number(b.dataset.nav));
+      estado.dia = isoData(d);
+      estado.mes = primeiroDoMes(d);
     } else {
       estado.mes = new Date(estado.mes.getFullYear(), estado.mes.getMonth() + Number(b.dataset.nav), 1);
     }
+    carregar();
+  }));
+  el.querySelectorAll('[data-visao]').forEach((b) => b.addEventListener('click', () => {
+    estado.visao = b.dataset.visao;
+    localStorage.setItem('agenda-visao', estado.visao);
+    // Ao voltar para o mes, mostra o mes do dia selecionado
+    estado.mes = primeiroDoMes(toDate(estado.dia));
     carregar();
   }));
 
@@ -87,8 +105,12 @@ export async function renderAgenda(el) {
 // ---------- Dados ----------
 function primeiroDoMes(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
 
-/** Semanas completas (5 ou 6) que cobrem o mes, comecando no domingo. */
+/** Dias exibidos: a semana (domingo a sabado) do dia selecionado, ou as semanas completas (5 ou 6) que cobrem o mes. */
 function diasDoCalendario() {
+  if (semanal()) {
+    const d = toDate(estado.dia);
+    return Array.from({ length: 7 }, (_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay() + i));
+  }
   const deslocamento = estado.mes.getDay(); // dias do mes anterior na primeira semana
   const diasNoMes = new Date(estado.mes.getFullYear(), estado.mes.getMonth() + 1, 0).getDate();
   const total = Math.ceil((deslocamento + diasNoMes) / 7) * 7;
@@ -151,17 +173,29 @@ async function concluirTarefa(id, concluida) {
 
 // ---------- Desenho ----------
 function desenhar() {
-  const titulo = estado.mes.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const titulo = semanal() ? tituloSemana() : estado.mes.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   raiz.querySelector('#mes-titulo').textContent = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  raiz.querySelectorAll('[data-visao]').forEach((b) => b.classList.toggle('ativo', b.dataset.visao === estado.visao));
   desenharResumo();
   desenharDia();
   desenharCalendario();
 }
 
-/** Controle do planejado no mes. */
+/** "6 a 12 de dezembro de 2026" / "29 de novembro a 5 de dezembro de 2026" */
+function tituloSemana() {
+  const dias = diasDoCalendario();
+  const [a, b] = [dias[0], dias[6]];
+  const mes = (d) => d.toLocaleDateString('pt-BR', { month: 'long' });
+  const inicio = a.getMonth() === b.getMonth() ? `${a.getDate()}` : `${a.getDate()} de ${mes(a)}${a.getFullYear() !== b.getFullYear() ? ` de ${a.getFullYear()}` : ''}`;
+  return `${inicio} a ${b.getDate()} de ${mes(b)} de ${b.getFullYear()}`;
+}
+
+/** Controle do planejado no mes (ou na semana). */
 function desenharResumo() {
   const prefixo = isoData(estado.mes).slice(0, 7); // "2026-12"
-  const doMes = [...estado.atividades, ...estado.prazosTarefas].filter((a) => a.inicio.startsWith(prefixo));
+  const visiveis = new Set(diasDoCalendario().map(isoData));
+  const doMes = [...estado.atividades, ...estado.prazosTarefas]
+    .filter((a) => (semanal() ? visiveis.has(a.inicio.slice(0, 10)) : a.inicio.startsWith(prefixo)));
   const feitas = doMes.filter((a) => a.concluido).length;
   const atrasadas = doMes.filter((a) => !a.concluido && a.inicio.slice(0, 10) < hojeISO()).length;
   const pct = doMes.length ? Math.round((feitas / doMes.length) * 100) : 0;
@@ -169,7 +203,7 @@ function desenharResumo() {
   const porTipo = (...tipos) => doMes.filter((a) => tipos.includes(a.tipo)).length;
 
   raiz.querySelector('#agenda-resumo').innerHTML = `
-    <div class="resumo-item"><span class="resumo-valor">${doMes.length}</span><span class="resumo-rotulo">Planejadas no mês</span></div>
+    <div class="resumo-item"><span class="resumo-valor">${doMes.length}</span><span class="resumo-rotulo">Planejadas ${semanal() ? 'na semana' : 'no mês'}</span></div>
     <div class="resumo-item resumo-progresso">
       <span class="resumo-valor">${feitas}<small> / ${doMes.length}</small></span>
       <span class="resumo-rotulo">Concluídas · ${pct}%</span>
@@ -238,6 +272,7 @@ function itemChecklist(a) {
 
 /** Calendario mensal da direita. */
 function desenharCalendario() {
+  if (semanal()) { desenharSemana(); return; }
   const mesAtual = estado.mes.getMonth();
   const hoje = hojeISO();
   const cal = raiz.querySelector('#calendario');
@@ -274,10 +309,103 @@ function desenharCalendario() {
   });
 }
 
+// ---------- Visao semanal ----------
+const HORA_PX = 52; // altura de uma hora na grade
+
+/** Inicio/fim em minutos de uma atividade (sem termino ocupa a duracao padrao). */
+function faixa(a) {
+  const ini = minutos(a.inicio.slice(11, 16));
+  const fim = a.fim && a.fim.slice(0, 10) === a.inicio.slice(0, 10) ? minutos(a.fim.slice(11, 16)) : ini + DURACAO_PADRAO;
+  return [ini, Math.max(fim, ini + 20)];
+}
+
+/** Atividades que se sobrepoem dividem a largura da coluna. Devolve [{a, ini, fim, col, cols}]. */
+function posicionar(lista) {
+  const itens = lista.map((a) => { const [ini, fim] = faixa(a); return { a, ini, fim, col: 0, cols: 1 }; })
+    .sort((x, y) => x.ini - y.ini || y.fim - x.fim);
+  let grupo = [], fimGrupo = -1;
+  const fechar = () => { const n = Math.max(...grupo.map((g) => g.col)) + 1; grupo.forEach((g) => { g.cols = n; }); grupo = []; };
+  for (const it of itens) {
+    if (it.ini >= fimGrupo && grupo.length) fechar();
+    const ocupadas = grupo.filter((g) => g.fim > it.ini).map((g) => g.col);
+    while (ocupadas.includes(it.col)) it.col++;
+    grupo.push(it);
+    fimGrupo = Math.max(fimGrupo, it.fim);
+  }
+  if (grupo.length) fechar();
+  return itens;
+}
+
+function desenharSemana() {
+  const hoje = hojeISO();
+  const dias = diasDoCalendario().map(isoData);
+  const comHora = (iso) => estado.atividades.filter((a) => a.inicio.startsWith(iso));
+  const prazos = (iso) => estado.prazosTarefas.filter((p) => p.data === iso);
+
+  // Faixa de horas: 7h as 20h, ampliada se houver atividade fora dela
+  let de = DIA_INICIO, ate = DIA_FIM;
+  dias.flatMap(comHora).forEach((a) => { const [i, f] = faixa(a); de = Math.min(de, Math.floor(i / 60) * 60); ate = Math.max(ate, Math.ceil(f / 60) * 60); });
+  ate = Math.min(ate, 24 * 60);
+  const horas = Array.from({ length: (ate - de) / 60 }, (_, i) => de / 60 + i);
+
+  const cal = raiz.querySelector('#calendario');
+  cal.innerHTML = `
+    <div class="sem" style="--hora:${HORA_PX}px">
+      <div class="sem-linha sem-cab">
+        <span></span>
+        ${dias.map((iso, i) => {
+          const f = estado.feriados[iso];
+          return `<button type="button" class="sem-dia ${iso === hoje ? 'hoje' : ''} ${iso === estado.dia ? 'selecionado' : ''} ${f ? 'feriado' : ''}" data-dia="${iso}">
+            <span class="sem-dow">${SEMANA[i]}</span><span class="cal-num">${toDate(iso).getDate()}</span>
+            ${f ? `<span class="cal-feriado" title="${esc(f.descricao)}">${f.tipo === 'RECESSO' ? 'Recesso' : esc(f.descricao)}</span>` : ''}
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="sem-linha sem-prazos">
+        <span class="sem-rotulo">Prazos</span>
+        ${dias.map((iso) => `<div class="sem-prazo-col ${estado.feriados[iso] ? 'feriado' : ''}">${prazos(iso).map((p) => `
+          <button type="button" class="cal-ativ tipo-${p.tipo} ${p.concluido ? 'feita' : ''}" data-abrir-tarefa="${p.tarefaId}" title="${rotuloTipo(p)} · ${esc(p.titulo)}">
+            <span class="ponto"></span><span>${esc(p.titulo)}</span></button>`).join('')}</div>`).join('')}
+      </div>
+      <div class="sem-linha sem-corpo">
+        <div class="sem-horas">${horas.map((h) => `<span>${String(h).padStart(2, '0')}:00</span>`).join('')}</div>
+        ${dias.map((iso) => `
+          <div class="sem-col ${iso === hoje ? 'hoje' : ''} ${estado.feriados[iso] ? 'feriado' : ''}" data-col="${iso}" style="height:${horas.length * HORA_PX}px"
+               title="Clique para criar uma atividade neste horário">
+            ${posicionar(comHora(iso)).map(({ a, ini, fim, col, cols }) => `
+              <button type="button" class="sem-ativ tipo-${a.tipo} ${a.concluido ? 'feita' : ''}" data-abrir="${a.id}"
+                style="top:${((ini - de) * HORA_PX) / 60}px;height:${((fim - ini) * HORA_PX) / 60 - 2}px;left:calc(${(100 / cols) * col}% + 2px);width:calc(${100 / cols}% - 4px)"
+                title="${fmtHora(a.inicio)}${a.fim ? '–' + fmtHora(a.fim) : ''} · ${esc(a.titulo)}${a.clienteNome ? ' · ' + esc(a.clienteNome) : ''}">
+                <span class="sem-ativ-hora">${fmtHora(a.inicio)}</span><span class="sem-ativ-titulo">${esc(a.titulo)}</span>
+              </button>`).join('')}
+            ${iso === hoje ? agoraLinha(de, ate) : ''}
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  cal.querySelectorAll('.sem-dia').forEach((b) => b.addEventListener('click', () => selecionarDia(b.dataset.dia)));
+  cal.querySelectorAll('[data-abrir]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); detalhe(Number(b.dataset.abrir)); }));
+  cal.querySelectorAll('[data-abrir-tarefa]').forEach((b) => b.addEventListener('click', () => abrirTarefa(Number(b.dataset.abrirTarefa), { aoMudar: carregar })));
+  // Clique num horario vazio: nova atividade naquele dia e hora (arredondada para a meia hora)
+  cal.querySelectorAll('.sem-col').forEach((c) => c.addEventListener('click', (ev) => {
+    if (ev.target !== c) return;
+    const m = de + Math.floor(((ev.offsetY / HORA_PX) * 60) / 30) * 30;
+    formulario({ data: c.dataset.col, hora: hhmm(m) });
+  }));
+}
+
+/** Linha do horario atual na coluna de hoje. */
+function agoraLinha(de, ate) {
+  const agora = new Date();
+  const m = agora.getHours() * 60 + agora.getMinutes();
+  return m < de || m > ate ? '' : `<span class="sem-agora" style="top:${((m - de) * HORA_PX) / 60}px"></span>`;
+}
+
 function selecionarDia(iso) {
   estado.dia = iso;
-  // Dia de outro mes: navega para aquele mes
-  if (iso.slice(0, 7) !== isoData(estado.mes).slice(0, 7)) {
+  if (semanal()) estado.mes = primeiroDoMes(toDate(iso));
+  // Dia de outro mes: navega para aquele mes (na semana, os 7 dias ja estao carregados)
+  else if (iso.slice(0, 7) !== isoData(estado.mes).slice(0, 7)) {
     estado.mes = primeiroDoMes(toDate(iso));
     carregar().then(() => resumoDoDia(iso));
     return;
@@ -380,11 +508,11 @@ async function alternarConcluido(id, concluido) {
 // ---------- Formulario (nova / editar) ----------
 let cacheProcessos = null;
 
-async function formulario({ atividade = null, data = hojeISO(), cliente = null }) {
+async function formulario({ atividade = null, data = hojeISO(), hora = '09:00', cliente = null }) {
   cacheProcessos ??= await api.get('/api/processos/opcoes');
   const a = atividade;
   const dataInicial = a ? a.inicio.slice(0, 10) : data;
-  const horaInicial = a ? a.inicio.slice(11, 16) : '09:00';
+  const horaInicial = a ? a.inicio.slice(11, 16) : hora;
   const horaFim = a?.fim ? a.fim.slice(11, 16) : '';
   const respInicial = a ? a.responsavelId : usuarioAtual.id;
 

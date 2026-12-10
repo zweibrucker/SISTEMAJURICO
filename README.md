@@ -46,6 +46,8 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 
 - À esquerda fica a **agenda do dia**, em forma de checklist: marque o círculo para concluir uma atividade.
 - À direita fica o **calendário mensal**, e no topo um resumo do mês: planejadas, concluídas (%), pendentes de dias passados, audiências e prazos.
+- **Mês ou Semana:** o botão no topo alterna as visões (a escolha fica lembrada). Na semana, as atividades aparecem na grade de horários (07:00 às 20:00, ampliada se houver algo fora disso); os prazos de tarefas ficam na faixa "Prazos" acima da grade; clicar num horário vazio abre uma nova atividade naquele dia e hora; a linha vermelha marca a hora atual.
+- Feriados e o recesso forense aparecem marcados (dourado listrado) no mês e na semana.
 - **Clicar num dia** abre um resumo das atividades daquele dia, com os botões **Abrir atividade** e **Ver processo**.
 - Tipos de atividade: Audiência, Prazo, Reunião, Diligência, Tarefa e Outro. Cada tipo tem uma cor.
 - O filtro de responsável permite ver todas as atividades, só as suas ou as de um colaborador.
