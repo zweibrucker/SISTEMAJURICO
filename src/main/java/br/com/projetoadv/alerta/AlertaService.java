@@ -15,7 +15,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * Junta num so lugar tudo o que tem prazo no escritorio:
  * prazos de processos, prazos fatal/final de tarefas, atividades da agenda (prazos, audiencias e
- * atividades de dias passados nao concluidas) e lancamentos financeiros vencendo ou vencidos.
+ * atividades de dias passados nao concluidas), lancamentos financeiros vencendo ou vencidos e
+ * o que chegou dos tribunais e ainda nao foi lido (intimacoes do DJEN e movimentacoes do DataJud).
  */
 @RequiredArgsConstructor
 @Service
@@ -24,7 +25,7 @@ public class AlertaService {
     /** Ate quantos dias para tras as atividades da agenda nao concluidas continuam alertando. */
     static final int DIAS_ATRAS_AGENDA = 30;
 
-    public enum Tipo { PRAZO_PROCESSO, PRAZO_FATAL, PRAZO_FINAL, PRAZO_AGENDA, AUDIENCIA, ATIVIDADE_PENDENTE, RECEBER, PAGAR }
+    public enum Tipo { PRAZO_PROCESSO, PRAZO_FATAL, PRAZO_FINAL, PRAZO_AGENDA, AUDIENCIA, ATIVIDADE_PENDENTE, RECEBER, PAGAR, INTIMACAO, MOVIMENTACAO }
     public enum Gravidade { VENCIDO, HOJE, PROXIMO }
 
     /**
@@ -39,6 +40,8 @@ public class AlertaService {
     private final TarefaRepository tarefas;
     private final EventoRepository eventos;
     private final LancamentoRepository lancamentos;
+    private final PublicacaoRepository publicacoes;
+    private final MovimentacaoRepository movimentacoes;
 
     /** Alertas vencidos e os que vencem nos proximos {@code dias} dias, do mais antigo ao mais distante. */
     @Transactional(readOnly = true)
@@ -107,7 +110,30 @@ public class AlertaService {
                     ids(resp), nome(resp), l.getCliente().getNome()));
         }
 
-        lista.sort(Comparator.comparing(Alerta::data).thenComparing(a -> a.tipo().ordinal()));
+        // Tribunais: intimacoes e movimentacoes ainda nao lidas aparecem como "hoje" ate alguem ler
+        for (Publicacao p : publicacoes.findByLidaFalseOrderByDataDesc()) {
+            var proc = p.getProcesso();
+            var pessoas = new ArrayList<Long>(ids(p.getAdvogado()));
+            if (proc != null) ids(proc.getResponsavel()).forEach(i -> { if (!pessoas.contains(i)) pessoas.add(i); });
+            String detalhe = (p.getNumeroProcesso() != null ? "Proc. " + p.getNumeroProcesso() : "")
+                    + (p.getTribunal() != null ? (p.getNumeroProcesso() != null ? " · " : "") + p.getTribunal() : "");
+            lista.add(novidade("I" + p.getId(), Tipo.INTIMACAO, p.getData(), hoje, (p.getTipo() != null ? p.getTipo() : "Publicação") + (p.getOrgao() != null ? " · " + p.getOrgao() : ""),
+                    detalhe.isEmpty() ? null : detalhe, "#/intimacoes", p.getId(), pessoas, nome(p.getAdvogado()),
+                    proc == null ? null : proc.getCliente().getNome()));
+        }
+        var porProcesso = new LinkedHashMap<Processo, List<Movimentacao>>();
+        movimentacoes.findByLidaFalse().forEach(m -> porProcesso.computeIfAbsent(m.getProcesso(), k -> new ArrayList<>()).add(m));
+        porProcesso.forEach((proc, movs) -> {
+            var ultima = movs.stream().max(Comparator.comparing(Movimentacao::getDataHora)).orElseThrow();
+            String titulo = movs.size() == 1 ? ultima.getNome() : movs.size() + " movimentações novas";
+            lista.add(novidade("M" + proc.getId(), Tipo.MOVIMENTACAO, ultima.getDataHora().toLocalDate(), hoje, titulo,
+                    "Proc. " + proc.getNumero(), "#/processos/" + proc.getId(), proc.getId(),
+                    ids(proc.getResponsavel()), nome(proc.getResponsavel()), proc.getCliente().getNome()));
+        });
+
+        // Novidades dos tribunais vem depois dos prazos (dentro de "hoje", prazo do dia e mais urgente)
+        lista.sort(Comparator.comparing((Alerta a) -> a.tipo() == Tipo.INTIMACAO || a.tipo() == Tipo.MOVIMENTACAO)
+                .thenComparing(Alerta::data).thenComparing(a -> a.tipo().ordinal()));
         return lista;
     }
 
@@ -125,6 +151,13 @@ public class AlertaService {
         long dias = ChronoUnit.DAYS.between(hoje, data);
         Gravidade g = dias < 0 ? Gravidade.VENCIDO : dias == 0 ? Gravidade.HOJE : Gravidade.PROXIMO;
         return new Alerta(chave, tipo, g, data, dias, titulo, detalhe, link, refId, pessoas, responsavel, cliente);
+    }
+
+    /** Novidade a ler: fica com gravidade "hoje" qualquer que seja a data, mas mostra a data real. */
+    private static Alerta novidade(String chave, Tipo tipo, LocalDate data, LocalDate hoje, String titulo, String detalhe,
+                                   String link, Long refId, List<Long> pessoas, String responsavel, String cliente) {
+        return new Alerta(chave, tipo, Gravidade.HOJE, data, ChronoUnit.DAYS.between(hoje, data), titulo, detalhe, link, refId,
+                pessoas, responsavel, cliente);
     }
 
     private static List<Long> ids(Usuario u) {

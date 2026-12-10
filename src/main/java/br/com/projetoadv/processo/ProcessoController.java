@@ -6,7 +6,9 @@ import br.com.projetoadv.financeiro.LancamentoDto;
 import br.com.projetoadv.model.Processo;
 import br.com.projetoadv.repository.EventoRepository;
 import br.com.projetoadv.repository.LancamentoRepository;
+import br.com.projetoadv.repository.MovimentacaoRepository;
 import br.com.projetoadv.repository.ProcessoRepository;
+import br.com.projetoadv.repository.PublicacaoRepository;
 import br.com.projetoadv.repository.TarefaRepository;
 import br.com.projetoadv.tarefa.TarefaDto;
 import br.com.projetoadv.tarefa.TarefaService;
@@ -55,6 +57,8 @@ public class ProcessoController {
     private final EventoRepository eventos;
     private final TarefaRepository tarefas;
     private final LancamentoRepository lancamentos;
+    private final MovimentacaoRepository movimentacoes;
+    private final PublicacaoRepository publicacoes;
     private final Vinculos vinculos;
     private final TarefaService tarefaService;
 
@@ -107,6 +111,9 @@ public class ProcessoController {
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
         var p = vinculos.processo(id);
         try {
+            // Andamentos trazidos do DataJud saem junto; intimacoes do DJEN ficam, sem o vinculo
+            movimentacoes.excluirDoProcesso(p.getId());
+            publicacoes.desvincularProcesso(p.getId());
             processos.delete(p);
             processos.flush();
         } catch (DataIntegrityViolationException e) {

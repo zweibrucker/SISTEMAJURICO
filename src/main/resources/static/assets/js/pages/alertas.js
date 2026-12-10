@@ -1,4 +1,4 @@
-// Alertas: tudo o que esta vencido ou vence nos proximos dias (processos, tarefas, agenda e financeiro).
+// Alertas: tudo o que esta vencido ou vence nos proximos dias (processos, tarefas, agenda, financeiro e novidades dos tribunais).
 import { api } from '../api.js';
 import { esc, fmtData, toDate } from '../util.js';
 import { abrirTarefa } from '../tarefaDetalhe.js';
@@ -12,8 +12,10 @@ const TIPOS = {
   ATIVIDADE_PENDENTE: { rotulo: 'Atividade não concluída', grupo: 'agenda' },
   RECEBER: { rotulo: 'A receber', grupo: 'financeiro' },
   PAGAR: { rotulo: 'A pagar', grupo: 'financeiro' },
+  INTIMACAO: { rotulo: 'Intimação · DJEN', grupo: 'tribunais' },
+  MOVIMENTACAO: { rotulo: 'Movimentação · DataJud', grupo: 'tribunais' },
 };
-const GRUPOS = [['', 'Tudo'], ['processos', 'Processos'], ['tarefas', 'Tarefas'], ['agenda', 'Agenda'], ['financeiro', 'Financeiro']];
+const GRUPOS = [['', 'Tudo'], ['processos', 'Processos'], ['tarefas', 'Tarefas'], ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['tribunais', 'Tribunais']];
 const JANELAS = [3, 7, 15, 30];
 
 const estado = { visao: 'meus', grupo: '', dias: 7, lista: [] };
@@ -54,10 +56,13 @@ function desenhar() {
   const daVisao = estado.lista.filter((x) => estado.visao === 'todos' || x.meu).map((x) => x.alerta);
   const lista = daVisao.filter((a) => !estado.grupo || TIPOS[a.tipo].grupo === estado.grupo);
   const por = (g) => lista.filter((a) => a.gravidade === g);
+  const tribunais = lista.filter((a) => TIPOS[a.tipo].grupo === 'tribunais').length;
+  const vencemHoje = por('HOJE').length - tribunais;
 
   raiz.querySelector('#alertas-resumo').innerHTML = `
     <div class="resumo-item"><span class="resumo-valor ${por('VENCIDO').length ? 'texto-danger' : ''}">${por('VENCIDO').length}</span><span class="resumo-rotulo">Vencidos</span></div>
-    <div class="resumo-item"><span class="resumo-valor ${por('HOJE').length ? 'texto-fatal' : ''}">${por('HOJE').length}</span><span class="resumo-rotulo">Vencem hoje</span></div>
+    <div class="resumo-item"><span class="resumo-valor ${vencemHoje ? 'texto-fatal' : ''}">${vencemHoje}</span><span class="resumo-rotulo">Vencem hoje</span></div>
+    <div class="resumo-item"><span class="resumo-valor">${tribunais}</span><span class="resumo-rotulo">Novas dos tribunais</span></div>
     <div class="resumo-item"><span class="resumo-valor">${por('PROXIMO').length}</span><span class="resumo-rotulo">Próximos ${estado.dias} dias</span></div>
     <div class="resumo-item"><span class="resumo-valor">${lista.filter((a) => a.tipo === 'PRAZO_FATAL' || a.tipo === 'PRAZO_PROCESSO').length}</span><span class="resumo-rotulo">Prazos fatais e processuais</span></div>
     <div class="resumo-item"><span class="resumo-valor">${lista.filter((a) => TIPOS[a.tipo].grupo === 'financeiro').length}</span><span class="resumo-rotulo">Financeiro</span></div>`;
@@ -89,6 +94,8 @@ export function itemAlerta(a) {
 
 function tagAlerta(a) {
   const n = Math.abs(a.dias);
+  // Novidades dos tribunais: ficam em "Hoje" ate alguem ler; a data e a da publicacao/andamento
+  if (TIPOS[a.tipo].grupo === 'tribunais') return `<span class="tag warn">Nova · ${fmtData(a.data).slice(0, 5)}</span>`;
   if (a.gravidade === 'VENCIDO') {
     const quando = n === 1 ? 'ontem' : `há ${n} dias`;
     if (a.tipo === 'ATIVIDADE_PENDENTE') return `<span class="tag warn">Pendente · ${quando}</span>`;

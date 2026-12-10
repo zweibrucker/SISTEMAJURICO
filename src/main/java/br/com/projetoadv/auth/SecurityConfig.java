@@ -47,6 +47,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/feriados/**").hasRole("GESTOR")
                 .requestMatchers(HttpMethod.PUT, "/api/feriados/**").hasRole("GESTOR")
                 .requestMatchers(HttpMethod.DELETE, "/api/feriados/**").hasRole("GESTOR")
+                // Chave de acesso do DataJud: somente gestor
+                .requestMatchers(HttpMethod.PUT, "/api/tribunais/chave").hasRole("GESTOR")
                 .anyRequest().authenticated())
 
             .formLogin(form -> form

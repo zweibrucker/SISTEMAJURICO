@@ -121,6 +121,7 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
   - **Tarefas em aberto:** o prazo fatal, que é o prazo principal. O prazo final entra quando chega o dia dele, ou quando a tarefa não tem prazo fatal.
   - **Agenda:** prazos, audiências e atividades que já passaram sem ser marcadas como concluídas (até 30 dias para trás).
   - **Financeiro:** lançamentos a receber e a pagar ainda não pagos.
+  - **Tribunais:** intimações do DJEN e movimentações do DataJud ainda não lidas (ficam em "hoje" até alguém ler).
 - Os alertas aparecem em três grupos:
   - **Vencidos**;
   - **Vencem hoje**;
@@ -132,6 +133,7 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - **Clique num alerta para abrir o item:**
   - uma tarefa abre o detalhe da tarefa;
   - um item da agenda abre a agenda no dia;
+  - uma intimação abre a tela Intimações;
   - os demais abrem o processo ou o cliente.
 
 ## Biblioteca de documentos
@@ -185,6 +187,18 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - **Excel:** arquivo .xlsx gerado pelo próprio sistema (sem biblioteca externa), com uma aba de resumo e uma por tabela; valores e datas saem como número/data (dá para somar e filtrar).
 - **PDF:** o botão **PDF / Imprimir** abre a impressão do navegador já com layout próprio (logo, título, período, fundo branco); escolha "Salvar como PDF".
 
+## Intimações e movimentações (tribunais)
+
+- **Intimações (DJEN):** o sistema busca no Diário de Justiça Eletrônico Nacional tudo o que saiu em nome da OAB de cada advogado(a) ativo(a) cadastrado(a) em Colaboradores (número da OAB + UF). Não precisa de chave.
+  - Menu **Intimações**: lista das não lidas (ou todas), com o texto da publicação, o processo (link, se já cadastrado) e o botão **Abrir no tribunal**.
+  - Publicação de um processo cadastrado depois também fica vinculada a ele na próxima consulta.
+- **Movimentações (DataJud – CNJ):** andamentos de cada processo **ativo**, pelo número CNJ (o tribunal sai do próprio número: 8.26 = TJSP, 5.02 = TRT2, 4.03 = TRF3…).
+  - Aparecem no card **Movimentações nos tribunais** da página do processo, com o botão **Consultar agora**.
+  - Na primeira consulta de um processo o histórico entra como já lido; depois, só o que é novo vira alerta.
+  - Processos em segredo de justiça não estão na base pública do CNJ.
+  - Precisa da **chave pública do CNJ** (datajud-wiki.cnj.jus.br/api-publica/acesso), que o CNJ troca de tempos em tempos. A gestora cola a chave em **Intimações → Chave de acesso**. Se a chave for recusada, o aviso aparece na própria tela.
+- **Quando consulta:** sozinho às **7h e às 13h** (`jura.tribunais.cron` no application.properties) e pelo botão **Atualizar agora** da tela Intimações.
+
 ## Testes automáticos
 
 ```powershell
@@ -193,13 +207,14 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 
 - Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real.
 - `TesteApi` é a base dos testes da API: sobe o sistema e cria uma gestora e uma colaboradora de teste.
-- Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro, biblioteca (modelo .docx preenchido), feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx).
+- Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro, biblioteca (modelo .docx preenchido), feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx) e tribunais (DJEN e DataJud simulados: os testes nunca acessam a internet).
 
 ## Estrutura
 
 ```
 src/main/java/br/com/projetoadv/
-  model/        entidades: Usuario, Cliente, Processo, Evento (agenda), Tarefa, Atendimento, Anexo, Calculo, Lancamento, Documento
+  model/        entidades: Usuario, Cliente, Processo, Evento (agenda), Tarefa, Atendimento, Anexo, Calculo, Lancamento, Documento,
+                Publicacao (DJEN), Movimentacao (DataJud)
                 (getters/setters gerados pelo Lombok: @Getter e @Setter)
   repository/   acesso ao banco (Spring Data JPA)
                 Controllers e serviços recebem as dependências pelo construtor gerado com @RequiredArgsConstructor (Lombok).
@@ -218,9 +233,10 @@ src/main/java/br/com/projetoadv/
   historico/    Auditoria (grava o histórico ouvindo o Hibernate) e API /api/historico
   busca/        API /api/busca (busca geral do Ctrl+K)
   relatorio/    RelatorioService (financeiro, tarefas, processos), Planilha (gera o .xlsx) e API /api/relatorios
+  tribunal/     Djen e Datajud (clientes das APIs públicas), Tribunais (consulta e agendamento 7h/13h) e API /api/tribunais
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (gravação automática do H2 no disco)
-src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)
@@ -243,6 +259,7 @@ src/main/resources/static/
 4. ✅ Clientes (cadastro completo, ficha com processos, atendimentos, tarefas, arquivos, cálculos e financeiro) e página do processo
 5. ✅ Tarefas (quadro Kanban, modelos jurídicos, prazo final e fatal, subtarefas, chat de comentários e anexos)
 6. ✅ Alertas (processos, tarefas, agenda e financeiro)
+   - ✅ Intimações do DJEN e movimentações do DataJud
 7. ✅ Biblioteca de documentos (papel timbrado e modelos do escritório preenchidos com os dados do cliente)
 8. Hospedagem
 

@@ -1084,3 +1084,38 @@ kbd {
   .rel-impressao p { margin: 4px 0 0; font-size: 11px; color: #555; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Tribunais: intimacoes (DJEN) e movimentacoes (DataJud) ---------- */
+.barra-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.trib-status { display: grid; gap: 14px; }
+.trib-linha { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.trib-quando { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.trib-erro { margin-top: 6px; font-size: 12.5px; color: var(--warn); }
+.intimacoes { list-style: none; margin: 0; padding: 0; }
+.intimacao { border-top: 1px solid var(--border); padding: 12px 0; }
+.intimacao:first-child { border-top: 0; }
+.intimacao-cabeca { display: flex; gap: 14px; align-items: flex-start; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.intimacao-data { flex-shrink: 0; width: 84px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.intimacao-corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.intimacao-corpo .principal { font-weight: 600; }
+.intimacao.lida .intimacao-corpo .principal { font-weight: 500; color: var(--muted); }
+.intimacao-processo { margin: 4px 0 0 98px; }
+.intimacao-texto { display: none; margin: 10px 0 0 98px; padding: 12px 14px; border-radius: 10px; background: rgba(12, 6, 54, .04);
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; max-height: 420px; overflow: auto; }
+.intimacao-acoes { display: none; gap: 8px; margin: 10px 0 0 98px; flex-wrap: wrap; }
+.intimacao.aberta .intimacao-texto { display: block; }
+.intimacao.aberta .intimacao-acoes { display: flex; }
+.mov-lista { list-style: none; margin: 0; padding: 0; max-height: 460px; overflow: auto; }
+.mov-lista li { display: flex; gap: 14px; padding: 10px 0; border-top: 1px solid var(--border); }
+.mov-lista li:first-child { border-top: 0; }
+.mov-quando { flex-shrink: 0; width: 84px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.mov-lista li.nova .principal { font-weight: 600; }
+.mov-lista li:not(.nova) .principal { font-weight: 500; }
+@media (max-width: 720px) {
+  .trib-linha { flex-direction: column; }
+  .trib-quando { align-items: flex-start; }
+  .intimacao-processo, .intimacao-texto, .intimacao-acoes { margin-left: 0; }
+}
+.espaco-baixo { margin-bottom: 14px; }
+.alertas-resumo { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 1100px) { .alertas-resumo { grid-template-columns: repeat(3, 1fr); } }
