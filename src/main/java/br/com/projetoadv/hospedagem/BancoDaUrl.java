@@ -21,14 +21,18 @@ import java.util.regex.Pattern;
 public class BancoDaUrl implements EnvironmentPostProcessor {
 
     private static final Pattern URL = Pattern.compile(
-            "^postgres(?:ql)?://(?<usuario>[^:@/]+):(?<senha>[^@/]+)@(?<servidor>[^/:?]+)(?::(?<porta>\\d+))?/(?<banco>[^?]+)(?:\\?.*)?$");
+            "postgres(?:ql)?://(?<usuario>[^:@/\\s'\"]+):(?<senha>[^@/\\s'\"]+)@(?<servidor>[^/:?\\s'\"]+)(?::(?<porta>\\d+))?/(?<banco>[^?\\s'\"]+)");
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment ambiente, SpringApplication aplicacao) {
         String valor = ambiente.getProperty("DATABASE_URL");
         if (valor == null || valor.isBlank()) return;
         Map<String, Object> props = converter(valor.trim());
-        if (props == null) return; // formato desconhecido: deixa a configuracao normal decidir
+        if (props == null) {
+            // Para aqui com uma mensagem clara (sem mostrar o valor, que tem a senha)
+            throw new IllegalStateException("DATABASE_URL nao reconhecido (" + valor.trim().length() + " caracteres). Use o "
+                    + "\"Connection string\" do painel do Neon, no formato postgresql://usuario:senha@servidor/banco?sslmode=require");
+        }
         var fonte = new MapPropertySource("jura-database-url", props);
         if (ambiente.getPropertySources().contains(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME)) {
             ambiente.getPropertySources().addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, fonte);
@@ -37,10 +41,13 @@ public class BancoDaUrl implements EnvironmentPostProcessor {
         }
     }
 
-    /** null se nao for uma URL postgresql:// reconhecida. */
+    /**
+     * null se nao houver uma URL postgresql:// reconhecida. Aceita tambem o valor com aspas, espacos ou o
+     * comando inteiro copiado do painel (psql 'postgresql://...').
+     */
     public static Map<String, Object> converter(String url) {
         var m = URL.matcher(url);
-        if (!m.matches()) return null;
+        if (!m.find()) return null;
         String servidor = m.group("servidor").replaceFirst("-pooler(?=\\.)", "");
         String porta = m.group("porta") == null ? "5432" : m.group("porta");
         return Map.of(

@@ -61,6 +61,44 @@ class HospedagemTest extends TesteApi {
         assertEquals("neondb_owner", p.get("spring.datasource.username"));
         assertEquals("s@nha", p.get("spring.datasource.password"));
         assertNull(BancoDaUrl.converter("jdbc:h2:mem:x"));
+
+        // Copiado com o comando do painel, entre aspas ou com espacos
+        for (String colado : new String[]{
+                "psql 'postgresql://u:p@ep-x-1.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require'",
+                "\"postgresql://u:p@ep-x-1.us-east-1.aws.neon.tech/neondb?sslmode=require\"",
+                "  postgresql://u:p@ep-x-1.us-east-1.aws.neon.tech/neondb\n"}) {
+            var q = BancoDaUrl.converter(colado);
+            assertNotNull(q, colado);
+            assertEquals("jdbc:postgresql://ep-x-1.us-east-1.aws.neon.tech:5432/neondb?sslmode=require", q.get("spring.datasource.url"));
+            assertEquals("p", q.get("spring.datasource.password"));
+        }
+    }
+
+    @Test
+    void leitorDoDatabaseUrlERegistradoEValeMaisQueOsArquivosDeConfiguracao() {
+        // Registrado em META-INF/spring.factories (senao o Spring nem o chama na partida)
+        String fabricas;
+        try (var in = getClass().getClassLoader().getResourceAsStream("META-INF/spring.factories")) {
+            fabricas = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        assertTrue(fabricas.contains("org.springframework.boot.EnvironmentPostProcessor=br.com.projetoadv.hospedagem.BancoDaUrl"), fabricas);
+
+        var ambiente = new org.springframework.core.env.StandardEnvironment();
+        ambiente.getPropertySources().addLast(new org.springframework.core.env.MapPropertySource("arquivo",
+                Map.of("spring.datasource.url", "${JURA_BANCO_URL}")));
+        ambiente.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("painel",
+                Map.of("DATABASE_URL", "psql 'postgresql://u:p@ep-x-1.us-east-1.aws.neon.tech/neondb?sslmode=require'")));
+        new BancoDaUrl().postProcessEnvironment(ambiente, null);
+        assertEquals("jdbc:postgresql://ep-x-1.us-east-1.aws.neon.tech:5432/neondb?sslmode=require",
+                ambiente.getProperty("spring.datasource.url"));
+
+        var errado = new org.springframework.core.env.StandardEnvironment();
+        errado.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("painel",
+                Map.of("DATABASE_URL", "neondb_owner:XyZ987segredo")));
+        var e = assertThrows(IllegalStateException.class, () -> new BancoDaUrl().postProcessEnvironment(errado, null));
+        assertFalse(e.getMessage().contains("XyZ987segredo"), "a mensagem nao pode mostrar o valor");
     }
 
     @Test
