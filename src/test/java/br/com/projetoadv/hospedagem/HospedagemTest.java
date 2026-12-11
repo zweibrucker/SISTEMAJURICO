@@ -94,6 +94,12 @@ class HospedagemTest extends TesteApi {
         assertEquals("jdbc:postgresql://ep-x-1.us-east-1.aws.neon.tech:5432/neondb?sslmode=require",
                 ambiente.getProperty("spring.datasource.url"));
 
+        // Na hospedagem (perfil render) sem DATABASE_URL: para com o aviso do que falta
+        var semBanco = new org.springframework.core.env.StandardEnvironment();
+        semBanco.setActiveProfiles("render");
+        var falta = assertThrows(IllegalStateException.class, () -> new BancoDaUrl().postProcessEnvironment(semBanco, null));
+        assertTrue(falta.getMessage().contains("DATABASE_URL"), falta.getMessage());
+
         var errado = new org.springframework.core.env.StandardEnvironment();
         errado.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("painel",
                 Map.of("DATABASE_URL", "neondb_owner:XyZ987segredo")));

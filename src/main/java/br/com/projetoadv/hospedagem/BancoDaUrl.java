@@ -26,7 +26,16 @@ public class BancoDaUrl implements EnvironmentPostProcessor {
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment ambiente, SpringApplication aplicacao) {
         String valor = ambiente.getProperty("DATABASE_URL");
-        if (valor == null || valor.isBlank()) return;
+        if (valor == null || valor.isBlank()) {
+            // Na hospedagem, sem banco o sistema nao pode subir: avisa com clareza o que falta
+            String jura = ambiente.getProperty("JURA_BANCO_URL");
+            if (ambiente.matchesProfiles("render") && (jura == null || jura.isBlank())) {
+                throw new IllegalStateException("Banco nao configurado: no painel do Render, em jura > Environment, "
+                        + "crie a variavel DATABASE_URL com o \"Connection string\" do painel do Neon.");
+            }
+            return;
+        }
+        System.out.println("Jura: banco pelo DATABASE_URL (" + valor.trim().length() + " caracteres)");
         Map<String, Object> props = converter(valor.trim());
         if (props == null) {
             // Para aqui com uma mensagem clara (sem mostrar o valor, que tem a senha)
