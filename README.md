@@ -38,15 +38,33 @@ Abra http://localhost:8080. O Maven é baixado sozinho pelo wrapper, então só 
   - O endereço do link vem de `jura.endereco`.
   - Sem conta de envio configurada, a tela avisa e orienta a pedir à gestora, que pode definir uma senha nova em Colaboradores.
 - **Proteção do banco H2:** encerrar o sistema à força (processo finalizado, queda de energia) pode deixar o arquivo num estado em que o H2 volta para uma versão antiga ao ser aberto e fechado. A cada início, antes de abrir o banco, o sistema guarda uma cópia bruta em `data/recuperacao/antes-da-abertura.mv.db`, confere se o banco foi revertido e, se foi, o reconstrói com os dados mais novos (o arquivo anterior fica guardado na mesma pasta).
-- **Console do banco:** http://localhost:8080/h2-console. Use a JDBC URL `jdbc:h2:file:./data/escritorio`, usuário `sa` e senha vazia.
+- **Console do banco (só no banco local):** http://localhost:8080/h2-console. Use a JDBC URL `jdbc:h2:file:./data/escritorio`, usuário `sa` e senha vazia.
+
+## Banco de dados na nuvem (Neon)
+
+O sistema continua abrindo no computador, mas os dados podem ficar num PostgreSQL gratuito na internet ([Neon](https://neon.tech), plano Free). Sem configuração, tudo fica no banco local (H2, pasta `./data`).
+
+1. **Criar o banco:** crie a conta no Neon com o e-mail do escritório e um projeto "jura" (região São Paulo, se houver).
+2. **Ligar o Jura:** rode o **`configurar-banco.ps1`** (botão direito → "Executar com o PowerShell") e cole o "Connection string" do painel do Neon (botão Connect). Ele guarda o endereço, o usuário e a senha como variáveis de ambiente do usuário do Windows (`JURA_PERFIL=nuvem`, `JURA_BANCO_URL`, `JURA_BANCO_USUARIO`, `JURA_BANCO_SENHA`), nunca no código.
+3. **Copiar os dados do computador (uma vez só):** com o Jura parado, faça uma cópia de `data\escritorio.mv.db` (por exemplo `data\copia-para-nuvem.mv.db`) e rode:
+   ```powershell
+   java -jar target\escritorio-0.0.1-SNAPSHOT.jar --server.port=8097 --jura.tribunais.cron=- --jura.copiar-do-h2=data/copia-para-nuvem
+   ```
+   Na primeira vez, o sistema cria a estrutura no banco novo; depois copia todas as tabelas numa única operação, confere a quantidade de linhas de cada uma e só confirma se tudo bater (senão nada é gravado). A cópia só é aceita num banco vazio e com a mesma versão de estrutura.
+4. Abra o Jura normalmente. O log mostra `The following 1 profile is active: "nuvem"`.
+
+- **Voltar ao banco do computador:** rode `configurar-banco.ps1 -Local`. O banco local fica como estava no dia da cópia; o que foi feito depois fica só na nuvem.
+- **Arquivos:** documentos da Biblioteca e anexos continuam em `./data/arquivos` no computador; faça cópia dessa pasta.
+- **Plano gratuito:** o Neon desliga o banco depois de 5 minutos sem uso e religa sozinho na consulta seguinte (cerca de 1 segundo). Por isso o sistema não mantém conexões paradas abertas (`application-nuvem.properties`). O Neon permite voltar o banco a qualquer momento das últimas horas (restore) pelo painel.
+- **Estrutura:** no PostgreSQL ela começa direto na versão 8 (`db/migration/postgresql/V8__estrutura_completa.sql`, equivalente às versões 1 a 8 do H2). Toda mudança nova (V9 em diante) precisa de um script em cada pasta, `h2` e `postgresql`.
 
 ## Hospedagem (futuro)
 
 ```powershell
 .\mvnw.cmd package
-java -jar target\escritorio-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+java -jar target\escritorio-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod,nuvem
 ```
-No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` e `DB_PASSWORD`.
+O perfil `prod` só define a porta (`PORT`); o banco vem do perfil `nuvem` (mesmas variáveis `JURA_BANCO_*`).
 
 ## Agenda
 
@@ -225,7 +243,8 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 .\mvnw.cmd test
 ```
 
-- Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real.
+- Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real, nem no da nuvem, mesmo com ele configurado no Windows.
+- **No PostgreSQL:** `.\mvnw.cmd test -Dbanco=postgres` roda os mesmos testes num PostgreSQL 18 temporário (baixado pelo Maven na primeira vez e apagado ao terminar), igual ao da nuvem. Nesse modo também roda o teste da cópia H2 → PostgreSQL. Para ensaiar a cópia com uma cópia de um banco real, sem nada sair do computador: acrescente `-Dtest=CopiaH2ParaPostgresTest -Dcopia.origem=C:/caminho/copia-do-banco` (sem o `.mv.db`).
 - `TesteApi` é a base dos testes da API: sobe o sistema e cria uma gestora e uma colaboradora de teste.
 - Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro e contratos de honorários (parcelas, êxito, recibo), valor por extenso, biblioteca (modelo .docx preenchido), e-mail de teste, feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx) e tribunais (DJEN e DataJud simulados, prazo a partir da intimação: os testes nunca acessam a internet). Nenhum teste envia e-mail de verdade, mesmo com o Gmail configurado.
 
@@ -255,7 +274,9 @@ src/main/java/br/com/projetoadv/
   relatorio/    RelatorioService (financeiro, tarefas, processos), Planilha (gera o .xlsx) e API /api/relatorios
   tribunal/     Djen e Datajud (clientes das APIs públicas), Tribunais (consulta e agendamento 7h/13h) e API /api/tribunais
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
-                GravacaoH2 (proteção contra reversão do H2 e gravação automática no disco)
+                GravacaoH2 (proteção contra reversão do H2 e gravação automática no disco),
+                CopiaH2ParaPostgres (cópia única dos dados do computador para a nuvem)
+src/main/resources/db/migration/postgresql/   estrutura para o PostgreSQL da nuvem (V8 = estrutura completa)
 src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações, V5 = links de nova senha, V6 = versões de documento, V7 = prazo da intimação, V8 = contratos de honorários)
 src/main/resources/static/
   login.html, index.html

@@ -22,10 +22,27 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
  * Uso: {@code como(GESTORA, get("/api/feriados")).andExpect(status().isOk());}
  * O envio de e-mail fica desligado mesmo com SPRING_MAIL_* configurado no Windows
  * (variaveis de ambiente valem mais que o application.properties dos testes): nenhum teste manda e-mail de verdade.
+ * Pelo mesmo motivo o banco e fixado aqui: mesmo com o banco da nuvem configurado no Windows
+ * (JURA_PERFIL=nuvem, JURA_BANCO_*), os testes nunca o usam.
+ * Com -Dbanco=postgres, os testes rodam num PostgreSQL temporario (PostgresDeTeste).
  */
-@SpringBootTest(properties = "spring.autoconfigure.exclude=org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration")
+@SpringBootTest(properties = {
+        "spring.autoconfigure.exclude=org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration",
+        "spring.profiles.active=teste",
+        "spring.datasource.url=jdbc:h2:mem:jura-teste;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa",
+        "spring.datasource.password="})
 @AutoConfigureMockMvc
 public abstract class TesteApi {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void banco(org.springframework.test.context.DynamicPropertyRegistry r) {
+        if (PostgresDeTeste.ativo()) {
+            r.add("spring.datasource.url", PostgresDeTeste::url);
+            r.add("spring.datasource.username", () -> "postgres");
+            r.add("spring.datasource.password", () -> "");
+        }
+    }
 
     protected static final String GESTORA = "gestora@teste.local";
     protected static final String COLABORADORA = "colaboradora@teste.local";

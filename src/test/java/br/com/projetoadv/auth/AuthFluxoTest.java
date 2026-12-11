@@ -18,7 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Cadastro, aprovacao, login e logout de verdade (formulario de login + sessao + CSRF).
  * Banco proprio e vazio: a primeira conta criada vira gestora.
  */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:auth-fluxo;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {"spring.profiles.active=teste", "spring.datasource.url=jdbc:h2:mem:auth-fluxo;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa", "spring.datasource.password="})
 @AutoConfigureMockMvc
 class AuthFluxoTest {
 
