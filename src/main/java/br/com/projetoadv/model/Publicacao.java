@@ -42,6 +42,10 @@ public class Publicacao {
     @ManyToOne(fetch = FetchType.LAZY)
     private Usuario advogado;
 
+    /** Tarefa de prazo criada a partir desta intimacao (botao "Criar prazo"). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Tarefa tarefa;
+
     @Column(length = 20000)
     private String texto;
     @Column(length = 1000)

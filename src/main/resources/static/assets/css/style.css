@@ -237,6 +237,8 @@ tr:last-child td { border-bottom: 0; }
 .secao-titulo { font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 0 0 16px; display: flex; gap: 12px; align-items: center; }
 .secao-titulo::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .secao + .secao { margin-top: 36px; }
+.faixa-email { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px; }
+.faixa-email p { margin: 0; }
 .colabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; }
 .colab {
   border-radius: var(--radius); padding: 22px 22px 18px; display: flex; flex-direction: column;
@@ -597,6 +599,14 @@ li:hover .lt-acoes, li:focus-within .lt-acoes, .lt-acoes.visivel { opacity: 1; }
 
 /* Financeiro */
 .fin-resumo .resumo-valor { font-size: 21px; font-variant-numeric: tabular-nums; }
+.contratos { list-style: none; margin: 0; padding: 0; }
+.contrato { padding: 14px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+.contrato:first-child { border-top: 0; padding-top: 4px; }
+.contrato-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.contrato-cabeca .principal { font-weight: 600; }
+.contrato-cabeca .tag { margin-left: 6px; vertical-align: 1px; }
+.contrato-progresso { height: 6px; border-radius: 99px; background: rgba(12, 6, 54, .08); overflow: hidden; }
+.contrato-progresso span { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
 .fin-grid { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
 .fin-cabecalho { align-items: center; flex-wrap: wrap; gap: 12px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1105,6 +1115,16 @@ kbd {
 .intimacao-acoes { display: none; gap: 8px; margin: 10px 0 0 98px; flex-wrap: wrap; }
 .intimacao.aberta .intimacao-texto { display: block; }
 .intimacao.aberta .intimacao-acoes { display: flex; }
+/* "Criar prazo" a partir da intimacao */
+.atalhos-dias { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -6px; }
+.contagem-prazo { padding: 12px 14px; border-radius: 12px; background: rgba(12, 6, 54, .04); display: grid; gap: 8px; }
+.passos-prazo { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.passos-prazo li { display: flex; justify-content: space-between; gap: 12px; }
+.passos-prazo li span { color: var(--muted); }
+.passos-prazo strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.passos-prazo li.vence { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.passos-prazo li.vence span { color: var(--tinta); font-weight: 600; }
+.passos-prazo li.vence strong { color: var(--tinta); font-weight: 700; }
 .mov-lista { list-style: none; margin: 0; padding: 0; max-height: 460px; overflow: auto; }
 .mov-lista li { display: flex; gap: 14px; padding: 10px 0; border-top: 1px solid var(--border); }
 .mov-lista li:first-child { border-top: 0; }
@@ -1142,3 +1162,22 @@ body.sem-rolagem { overflow: hidden; }
 .editor-docx-area > #sd-documento { height: 100%; }
 .editor-docx-erro { margin: 40px auto; max-width: 560px; }
 .editor-docx ~ .modal-fundo { z-index: 70; }
+.editor-docx.so-leitura .editor-docx-area { padding-top: 12px; }
+
+/* "Salvar em PDF" do editor: so as paginas do documento, em A4 e sem margem extra */
+@media print {
+  body.imprimindo-docx { overflow: visible !important; background: #fff !important; }
+  body.imprimindo-docx > :not(.editor-docx) { display: none !important; }
+  body.imprimindo-docx .editor-docx { position: static; display: block; background: #fff; }
+  body.imprimindo-docx .editor-docx-topo,
+  body.imprimindo-docx .editor-docx-ferramentas { display: none !important; }
+  body.imprimindo-docx .editor-docx-area,
+  body.imprimindo-docx #sd-documento { overflow: visible !important; height: auto !important; padding: 0 !important; background: #fff !important; }
+  /* Na tela as paginas ficam soltas, com 24px entre elas; no papel, uma por folha, sem espaco */
+  body.imprimindo-docx .superdoc-layout { position: relative !important; height: auto !important; }
+  body.imprimindo-docx #sd-documento div:has(.superdoc-layout) { height: auto !important; min-height: 0 !important; }
+  body.imprimindo-docx .superdoc-page { position: relative !important; top: auto !important; left: auto !important;
+    transform: none !important; box-shadow: none !important; margin: 0 auto !important;
+    height: 297mm !important; overflow: hidden !important; } /* na tela a pagina passa 0,01px do A4 e sobrava uma folha em branco */
+  body.imprimindo-docx .superdoc-page ~ .superdoc-page { break-before: page; }
+}

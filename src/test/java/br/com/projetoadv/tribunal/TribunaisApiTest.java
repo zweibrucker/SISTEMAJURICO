@@ -134,6 +134,38 @@ class TribunaisApiTest extends TesteApi {
     }
 
     @Test
+    void criarPrazoContaDiasUteisEVinculaATarefa() throws Exception {
+        long proc = novoProcesso("0007006-66.2033.5.05.0001");
+        // Sexta-feira 07/10/2033; 12/10 (N. Sra. Aparecida) cai no meio da contagem
+        when(djen.buscar(any(), any(), any(), any())).thenReturn(List.of(
+                new Djen.Comunicacao(9006L, LocalDate.of(2033, 10, 7), "TRT5", "Intimação", "1ª Vara do Trabalho de Salvador",
+                        "0007006-66.2033.5.05.0001", "Prazo para manifestação.", null)));
+        como(GESTORA, post("/api/tribunais/atualizar", "")).andExpect(status().isOk());
+        long pub = publicacoes.findAll().stream().filter(p -> p.getDjenId() == 9006L).findFirst().orElseThrow().getId();
+
+        como(GESTORA, get("/api/tribunais/intimacoes/" + pub + "/contagem?dias=15")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.publicada").value("2033-10-10"))
+                .andExpect(jsonPath("$.inicio").value("2033-10-11"))
+                .andExpect(jsonPath("$.vencimento").value("2033-11-01"))
+                .andExpect(jsonPath("$.prazoFinal").value("2033-10-28"))
+                .andExpect(jsonPath("$.naoUteis[0].descricao").value("Nossa Senhora Aparecida"));
+        como(GESTORA, get("/api/tribunais/intimacoes/" + pub + "/contagem?dias=0")).andExpect(status().isBadRequest());
+
+        long tarefa = id(como(GESTORA, post("/api/tarefas", "{\"titulo\":\"Prazo: manifestação\",\"atribuidoAId\":"
+                + idUsuario(GESTORA) + ",\"prazo\":\"2033-10-28\",\"prazoFatal\":\"2033-11-01\",\"processoId\":" + proc + "}")),
+                "$.tarefa.id");
+        como(GESTORA, put("/api/tribunais/intimacoes/" + pub + "/tarefa", "{\"tarefaId\":" + tarefa + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lida").value(true))
+                .andExpect(jsonPath("$.tarefaId").value((int) tarefa))
+                .andExpect(jsonPath("$.tarefaPrazoFatal").value("2033-11-01"));
+
+        // Excluir a tarefa mantem a intimacao, sem o vinculo
+        como(GESTORA, delete("/api/tarefas/" + tarefa)).andExpect(status().isNoContent());
+        assertThat(publicacoes.findById(pub).orElseThrow().getTarefa()).isNull();
+    }
+
+    @Test
     void excluirProcessoLevaAsMovimentacoesEMantemAIntimacao() throws Exception {
         long proc = novoProcesso("0007004-44.2026.8.26.0100");
         when(datajud.movimentos(eq("00070044420268260100"), anyString())).thenReturn(List.of(

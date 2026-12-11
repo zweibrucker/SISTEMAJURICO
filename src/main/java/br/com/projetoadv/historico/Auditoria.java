@@ -35,7 +35,7 @@ public class Auditoria implements PostInsertEventListener, PostUpdateEventListen
     /** Campos que mudam sozinhos ou nao interessam no historico. */
     private static final Set<String> IGNORADOS = Set.of("criadoEm", "criadaEm", "atualizadoEm", "enviadoEm",
             "concluidaEm", "nomeArmazenado", "tamanho", "tipoConteudo", "criadoPor", "enviadoPor", "autor",
-            "anteriorNomeOriginal", "anteriorNomeArmazenado", "anteriorTipoConteudo", "anteriorTamanho", "anteriorEm");
+            "anteriorNomeOriginal", "anteriorNomeArmazenado", "anteriorTipoConteudo", "anteriorTamanho", "anteriorEm", "contrato");
 
     /** Nomes dos campos como aparecem para o usuario (o resto e gerado a partir do nome do campo). */
     private static final Map<String, String> ROTULOS = Map.ofEntries(
@@ -52,7 +52,8 @@ public class Auditoria implements PostInsertEventListener, PostUpdateEventListen
             Map.entry("oabNumero", "OAB"), Map.entry("senhaHash", "senha"), Map.entry("nomeOriginal", "nome do arquivo"),
             Map.entry("processo", "processo vinculado"), Map.entry("cliente", "cliente vinculado"), Map.entry("uf", "UF"),
             Map.entry("cpf", "CPF"), Map.entry("rg", "RG"), Map.entry("cep", "CEP"), Map.entry("pix", "PIX"),
-            Map.entry("ate", "até"), Map.entry("situacao", "situação"), Map.entry("versao", "versão"));
+            Map.entry("ate", "até"), Map.entry("situacao", "situação"), Map.entry("versao", "versão"),
+            Map.entry("percentualExito", "% de êxito"), Map.entry("primeiroVencimento", "1º vencimento"));
 
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -99,6 +100,7 @@ public class Auditoria implements PostInsertEventListener, PostUpdateEventListen
             case Cliente c -> new Alvo("CLIENTE", "Cliente " + c.getNome(), c.getId(), null);
             case Processo p -> new Alvo("PROCESSO", "Processo " + p.getNumero(), id(p.getCliente()), p.getId());
             case Tarefa t -> new Alvo("TAREFA", "Tarefa " + t.getTitulo(), id(t.getCliente()), id(t.getProcesso()));
+            case ContratoHonorarios h -> new Alvo("CONTRATO", "Contrato de honorários " + h.getDescricao(), id(h.getCliente()), id(h.getProcesso()));
             case Lancamento l -> new Alvo("LANCAMENTO", "Lançamento " + l.getDescricao(), id(l.getCliente()), id(l.getProcesso()));
             case Atendimento a -> new Alvo("ATENDIMENTO", "Atendimento " + a.getAssunto(), id(a.getCliente()), id(a.getProcesso()));
             case Anexo a -> new Alvo("ARQUIVO", "Arquivo " + a.getNomeOriginal(), id(a.getCliente()), id(a.getProcesso()));

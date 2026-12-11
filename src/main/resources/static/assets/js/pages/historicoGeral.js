@@ -5,7 +5,7 @@ import { listaHistorico } from '../historico.js';
 
 const TIPOS = {
   CLIENTE: 'Clientes', PROCESSO: 'Processos', TAREFA: 'Tarefas', ATIVIDADE: 'Agenda', ATENDIMENTO: 'Atendimentos',
-  ARQUIVO: 'Arquivos', CALCULO: 'Cálculos', LANCAMENTO: 'Financeiro', DOCUMENTO: 'Biblioteca',
+  ARQUIVO: 'Arquivos', CALCULO: 'Cálculos', LANCAMENTO: 'Financeiro', CONTRATO: 'Honorários', DOCUMENTO: 'Biblioteca',
   COLABORADOR: 'Colaboradores', FERIADO: 'Feriados',
 };
 

@@ -20,8 +20,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
  * Base dos testes da API: sobe o sistema inteiro com banco em memoria (src/test/resources/config)
  * e cria duas pessoas: uma gestora e uma colaboradora comum.
  * Uso: {@code como(GESTORA, get("/api/feriados")).andExpect(status().isOk());}
+ * O envio de e-mail fica desligado mesmo com SPRING_MAIL_* configurado no Windows
+ * (variaveis de ambiente valem mais que o application.properties dos testes): nenhum teste manda e-mail de verdade.
  */
-@SpringBootTest
+@SpringBootTest(properties = "spring.autoconfigure.exclude=org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration")
 @AutoConfigureMockMvc
 public abstract class TesteApi {
 

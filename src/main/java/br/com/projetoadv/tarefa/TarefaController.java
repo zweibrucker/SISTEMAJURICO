@@ -54,6 +54,7 @@ public class TarefaController {
     private final SubTarefaRepository subtarefas;
     private final TarefaComentarioRepository comentarios;
     private final TarefaAnexoRepository anexos;
+    private final PublicacaoRepository publicacoes;
     private final UsuarioRepository usuarios;
     private final Vinculos vinculos;
     private final TarefaService servico;
@@ -155,6 +156,7 @@ public class TarefaController {
         anexos.deleteAll(arquivos);
         subtarefas.deleteByTarefaId(id);
         comentarios.deleteByTarefaId(id);
+        publicacoes.desvincularTarefa(id);
         tarefas.delete(t);
         tarefas.flush();
         arquivos.forEach(a -> armazenamento.apagar(a.getNomeArmazenado()));

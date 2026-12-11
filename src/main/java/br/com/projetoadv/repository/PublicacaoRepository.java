@@ -23,4 +23,9 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
     @Modifying
     @Query("update Publicacao p set p.processo = null where p.processo.id = ?1")
     void desvincularProcesso(Long processoId);
+
+    /** Ao excluir uma tarefa, a intimacao continua, so sem o vinculo. */
+    @Modifying
+    @Query("update Publicacao p set p.tarefa = null where p.tarefa.id = ?1")
+    void desvincularTarefa(Long tarefaId);
 }

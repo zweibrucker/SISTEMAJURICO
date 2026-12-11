@@ -48,6 +48,10 @@ public class Lancamento {
     /** Conta/forma utilizada (ex.: "PIX - conta do escritorio"). */
     @Setter private String conta;
 
+    /** Contrato de honorarios de que esta parcela faz parte (vazio = lancamento avulso). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @Setter private ContratoHonorarios contrato;
+
     @ManyToOne(fetch = FetchType.LAZY)
     private Usuario criadoPor;
 

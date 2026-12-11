@@ -7,6 +7,7 @@ import br.com.projetoadv.model.Documento;
 import br.com.projetoadv.model.Usuario;
 import br.com.projetoadv.repository.AnexoRepository;
 import br.com.projetoadv.repository.DocumentoRepository;
+import br.com.projetoadv.repository.LancamentoRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -60,11 +61,13 @@ public class BibliotecaController {
     public record CamposDoDocumento(List<String> automaticos, List<String> extras) {}
 
     /** @param salvarNoCliente guarda uma copia nos Arquivos do cliente */
+    /** @param lancamentoId recibo: preenche os campos {{recibo_...}} com este lancamento do financeiro do cliente */
     public record GerarRequest(Long clienteId, Long processoId, @Size(max = 100) String cidade,
-                               Map<String, String> extras, Boolean salvarNoCliente) {}
+                               Map<String, String> extras, Boolean salvarNoCliente, Long lancamentoId) {}
 
     private final DocumentoRepository documentos;
     private final AnexoRepository anexos;
+    private final LancamentoRepository lancamentos;
     private final Armazenamento armazenamento;
     private final Vinculos vinculos;
 
@@ -167,6 +170,12 @@ public class BibliotecaController {
         if (processo != null) vinculos.processoDoCliente(processo.getId(), cliente);
 
         var valores = new HashMap<>(CamposDocumento.valores(cliente, processo, eu, texto(req.cidade())));
+        if (req.lancamentoId() != null) {
+            var l = lancamentos.findById(req.lancamentoId())
+                    .filter(x -> cliente != null && x.getCliente().getId().equals(cliente.getId()))
+                    .orElseThrow(() -> naoEncontrado("Lançamento não encontrado neste cliente."));
+            valores.putAll(CamposDocumento.recibo(l));
+        }
         if (req.extras() != null) req.extras().forEach((k, v) -> { if (texto(v) != null) valores.put(Docx.chave(k), v.trim()); });
         byte[] arquivo = Docx.preencher(armazenamento.ler(modelo.getNomeArmazenado()), valores);
         String nomeArquivo = limitar(modelo.getNome() + (cliente != null ? " - " + cliente.getNome() : ""), 180) + ".docx";

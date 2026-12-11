@@ -1,11 +1,11 @@
 // Biblioteca: documentos do escritorio (papel timbrado, contratos, peticoes, declaracoes...).
 // Arquivos Word (.docx) com campos {{cliente_nome}}... sao preenchidos com os dados do cliente/processo.
 import { api } from '../api.js';
-import { esc, fmtData, fmtTamanho } from '../util.js';
+import { esc, fmtData, fmtTamanho, fmtMoeda } from '../util.js';
 import { abrirModal, aoEnviar, aviso, excluir, confirmar } from '../modal.js';
 import { campoCliente } from '../buscaCliente.js';
 import { ICONE } from '../icones.js';
-import { editarDocumento } from '../editorDocx.js';
+import { editarDocumento, abrirParaPdf } from '../editorDocx.js';
 
 export const CATEGORIAS = {
   PAPEL_TIMBRADO: 'Papel timbrado', CONTRATO: 'Contratos', PETICAO: 'Petições', PROCURACAO: 'Procurações',
@@ -190,13 +190,14 @@ const rotuloCampo = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCa
  * @param documento  documento da biblioteca
  * @param cliente    {id, nome} ja escolhido (ex.: vindo da ficha do cliente)
  * @param aoGerar    chamado depois de baixar (ex.: recarregar os arquivos do cliente)
+ * @param lancamento recibo: lancamento do financeiro que preenche os campos {{recibo_...}}
  */
-export async function gerarDocumento({ documento, cliente = null, aoGerar } = {}) {
+export async function gerarDocumento({ documento, cliente = null, aoGerar, lancamento = null } = {}) {
   cacheProcessos ??= await api.get('/api/processos/opcoes');
   const campos = await api.get(`/api/biblioteca/${documento.id}/campos`);
   const { el, fechar, erro } = abrirModal(`
-    <h2>Gerar documento</h2>
-    <p class="subtitulo">${esc(documento.nome)} · sai em Word (.docx) para você revisar antes de imprimir ou assinar.</p>
+    <h2>${lancamento ? 'Gerar recibo' : 'Gerar documento'}</h2>
+    <p class="subtitulo">${esc(documento.nome)}${lancamento ? ` · ${esc(lancamento.descricao)} (${fmtMoeda(lancamento.valor)})` : ''}</p>
     <div id="modal-erro"></div>
     <form class="form" novalidate>
       <div class="campo"><span>Cliente</span><div id="campo-cliente-doc"></div></div>
@@ -206,11 +207,15 @@ export async function gerarDocumento({ documento, cliente = null, aoGerar } = {}
       </div>
       ${campos.extras.length ? `<h3 class="secao-titulo">Informações deste documento</h3>
         ${campos.extras.map((k) => `<label><span>${esc(rotuloCampo(k))}</span><input type="text" name="x_${esc(k)}"></label>`).join('')}` : ''}
-      <label class="check-linha"><input type="checkbox" name="salvarNoCliente" ${cliente ? 'checked' : ''}><span>Salvar uma cópia nos arquivos do cliente</span></label>
+      <div class="funcoes" role="radiogroup" aria-label="Formato">
+        <label class="funcao"><input type="radio" name="formato" value="docx" ${localStorage.getItem('doc-formato') === 'pdf' ? '' : 'checked'}>Word (.docx), para revisar</label>
+        <label class="funcao"><input type="radio" name="formato" value="pdf" ${localStorage.getItem('doc-formato') === 'pdf' ? 'checked' : ''}>PDF, pronto para assinar</label>
+      </div>
+      <label class="check-linha"><input type="checkbox" name="salvarNoCliente" ${cliente ? 'checked' : ''}><span>Salvar uma cópia (.docx) nos arquivos do cliente</span></label>
       <p class="nota">Este documento tem ${campos.automaticos.length} campo(s) preenchido(s) automaticamente${campos.automaticos.length ? ': ' + listaCampos(campos.automaticos) : ''}. Campos sem informação saem como "______".</p>
       <div class="modal-rodape">
         <button type="button" class="btn" data-fechar>Cancelar</button>
-        <button type="submit" class="btn btn-primario">${ICONE.baixar}Gerar e baixar</button>
+        <button type="submit" class="btn btn-primario">${ICONE.baixar}Gerar</button>
       </div>
     </form>`);
   el.classList.add('modal-largo');
@@ -230,36 +235,57 @@ export async function gerarDocumento({ documento, cliente = null, aoGerar } = {}
     },
   });
   preencherProcessos(cliente?.id);
+  if (lancamento?.processoId) f.processoId.value = String(lancamento.processoId);
 
   aoEnviar(form, erro, async () => {
     if (campo.textoPendente()) return erro('Selecione o cliente na lista, ou apague o nome.');
     const c = campo.valor();
     if (f.salvarNoCliente.checked && !c) return erro('Escolha o cliente para salvar a cópia nos arquivos dele.');
     if (f.cidade.value.trim()) localStorage.setItem('doc-cidade', f.cidade.value.trim());
-    const cab = await api.baixar(`/api/biblioteca/${documento.id}/gerar`, {
+    if (lancamento && !c) return erro('Escolha o cliente do recibo.');
+    const pdf = f.formato.value === 'pdf';
+    localStorage.setItem('doc-formato', pdf ? 'pdf' : 'docx');
+    const corpo = {
       clienteId: c?.id ?? null,
       processoId: f.processoId.value ? Number(f.processoId.value) : null,
       cidade: f.cidade.value,
       extras: Object.fromEntries(campos.extras.map((k) => [k, f[`x_${k}`].value])),
       salvarNoCliente: f.salvarNoCliente.checked,
-    });
+      lancamentoId: lancamento?.id ?? null,
+    };
+    if (pdf) {
+      const r = await api.receber(`/api/biblioteca/${documento.id}/gerar`, corpo);
+      fechar();
+      await aoGerar?.();
+      abrirParaPdf(new File([r.blob], r.nome, { type: r.blob.type }), r.nome.replace(/\.docx$/i, ''));
+      return;
+    }
+    const cab = await api.baixar(`/api/biblioteca/${documento.id}/gerar`, corpo);
     fechar();
     aviso('Documento gerado', `O arquivo foi baixado. Abra no Word para revisar${cab.get('X-Salvo-No-Cliente') ? ' — uma cópia ficou nos Arquivos do cliente' : ''}.`);
     await aoGerar?.();
   });
 }
 
-/** Escolher um documento da biblioteca e gerar para um cliente (botao na ficha do cliente). */
-export async function escolherEGerar({ cliente, aoGerar }) {
-  const docx = (await api.get('/api/biblioteca')).filter((d) => d.docx && d.categoria !== 'PAPEL_TIMBRADO');
+/**
+ * Escolher um documento da biblioteca e gerar para um cliente (botao na ficha do cliente).
+ * Com lancamento (botao "Recibo" no financeiro), mostra so os modelos da categoria Recibos.
+ */
+export async function escolherEGerar({ cliente, aoGerar, lancamento = null }) {
+  const docx = (await api.get('/api/biblioteca')).filter((d) => d.docx && d.categoria !== 'PAPEL_TIMBRADO'
+    && (!lancamento || d.categoria === 'RECIBO'));
+  const vazio = lancamento
+    ? `<p class="vazio">Nenhum modelo de recibo na biblioteca. Envie um .docx na categoria <strong>Recibos</strong> com os campos
+        <code>{{recibo_valor}}</code>, <code>{{recibo_valor_extenso}}</code>, <code>{{recibo_referente}}</code> e <code>{{recibo_data}}</code>.</p>`
+    : '<p class="vazio">Nenhum modelo em Word (.docx) na biblioteca ainda. Envie os seus modelos na página Biblioteca.</p>';
   const { el, fechar } = abrirModal(`
-    <h2>Gerar documento</h2>
+    <h2>${lancamento ? 'Gerar recibo' : 'Gerar documento'}</h2>
     <p class="subtitulo">Escolha o modelo para ${esc(cliente.nome)}.</p>
     ${docx.length ? `<div class="menu-lista">${docx.map((d) => `<button class="btn escolha" data-doc="${d.id}"><strong>${esc(d.nome)}</strong><span>${CATEGORIAS[d.categoria]}</span></button>`).join('')}</div>`
-      : '<p class="vazio">Nenhum modelo em Word (.docx) na biblioteca ainda. Envie os seus modelos na página Biblioteca.</p>'}
+      : vazio}
     <div class="modal-rodape"><a class="btn" href="#/biblioteca" data-fechar>Abrir a biblioteca</a><button class="btn" data-fechar>Cancelar</button></div>`);
   el.querySelectorAll('[data-doc]').forEach((b) => b.addEventListener('click', () => {
     fechar();
-    gerarDocumento({ documento: docx.find((d) => d.id === Number(b.dataset.doc)), cliente, aoGerar }).catch((e) => aviso('Atenção', e.message));
+    gerarDocumento({ documento: docx.find((d) => d.id === Number(b.dataset.doc)), cliente, aoGerar, lancamento }).catch((e) => aviso('Atenção', e.message));
   }));
 }

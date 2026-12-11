@@ -8,4 +8,5 @@ import java.util.List;
 public interface LancamentoRepository extends JpaRepository<Lancamento, Long> {
     List<Lancamento> findByClienteIdOrderByVencimentoAsc(Long clienteId);
     List<Lancamento> findByProcessoIdOrderByVencimentoAsc(Long processoId);
+    List<Lancamento> findByContratoIdOrderByVencimentoAsc(Long contratoId);
 }

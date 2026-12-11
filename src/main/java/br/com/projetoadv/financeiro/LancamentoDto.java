@@ -9,7 +9,7 @@ import java.time.LocalDate;
 public record LancamentoDto(
         Long id, String tipo, String categoria, String descricao, BigDecimal valor,
         LocalDate vencimento, LocalDate pagoEm, String conta, String situacao,
-        Long processoId, String processoNumero, String criadoPorNome) {
+        Long processoId, String processoNumero, String criadoPorNome, Long contratoId) {
 
     public static LancamentoDto de(Lancamento l) {
         var p = l.getProcesso();
@@ -18,6 +18,6 @@ public record LancamentoDto(
                 l.getId(), l.getTipo().name(), l.getCategoria().name(), l.getDescricao(), l.getValor(),
                 l.getVencimento(), l.getPagoEm(), l.getConta(), l.getSituacao(),
                 p == null ? null : p.getId(), p == null ? null : p.getNumero(),
-                u == null ? null : u.getNome());
+                u == null ? null : u.getNome(), l.getContrato() == null ? null : l.getContrato().getId());
     }
 }

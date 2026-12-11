@@ -1,10 +1,11 @@
-// Aba "Financeiro": resumo (recebido, a receber, despesas, saldo), conta bancaria do cliente e lancamentos.
+// Aba "Financeiro": resumo (recebido, a receber, despesas, saldo), contratos de honorarios, conta bancaria e lancamentos.
 import { api } from '../api.js';
 import { ICONE } from '../icones.js';
 import { esc, nome, fmtData, fmtMoeda, fmtNumero, parseMoeda, hojeISO } from '../util.js';
 import { abrirModal, aoEnviar, aviso, excluir } from '../modal.js';
 import { recarregarCliente, opcoesProcessos } from './cliente.js';
 import { formularioCliente } from './clienteForm.js';
+import { escolherEGerar } from './biblioteca.js';
 
 const CATEGORIAS = {
   ENTRADA: ['HONORARIOS', 'ACORDO', 'SUCUMBENCIA', 'REEMBOLSO', 'OUTROS'],
@@ -15,7 +16,10 @@ const FILTROS = [['todos', 'Todos'], ['ENTRADA', 'Entradas'], ['SAIDA', 'Saídas
 let filtro = 'todos';
 
 export async function renderFinanceiro(painel, ctx) {
-  const fin = await api.get(`/api/clientes/${ctx.id}/financeiro`);
+  const [fin, contratos] = await Promise.all([
+    api.get(`/api/clientes/${ctx.id}/financeiro`),
+    api.get(`/api/clientes/${ctx.id}/contratos`),
+  ]);
   const r = fin.resumo;
   const cb = fin.contaBancaria;
   const recarregar = () => renderFinanceiro(painel, ctx);
@@ -30,6 +34,15 @@ export async function renderFinanceiro(painel, ctx) {
       <div class="resumo-item"><span class="resumo-valor">${fmtMoeda(r.saidasPendentes)}</span><span class="resumo-rotulo">Saídas a pagar</span></div>
       <div class="resumo-item"><span class="resumo-valor ${Number(r.saldoRealizado) < 0 ? 'texto-danger' : ''}">${fmtMoeda(r.saldoRealizado)}</span><span class="resumo-rotulo">Saldo realizado · previsto ${fmtMoeda(r.saldoPrevisto)}</span></div>
     </div>
+
+    <section class="card espaco-baixo">
+      <div class="card-header">
+        <h2>Contratos de honorários</h2>
+        <button class="btn" data-novo-contrato>${ICONE.mais}Novo contrato</button>
+      </div>
+      ${contratos.length ? `<ul class="contratos">${contratos.map(itemContrato).join('')}</ul>`
+        : '<p class="vazio">Nenhum contrato. Cadastre os honorários combinados: o sistema cria as parcelas no financeiro e mostra quanto falta receber.</p>'}
+    </section>
 
     <div class="fin-grid">
       <section class="card">
@@ -47,6 +60,7 @@ export async function renderFinanceiro(painel, ctx) {
               <td class="num nowrap valor-${l.tipo}">${l.tipo === 'SAIDA' ? '−' : '+'} ${fmtMoeda(l.valor)}</td>
               <td>${tagSituacao(l)}</td>
               <td class="nowrap direita-celula">
+                ${l.pagoEm && l.tipo === 'ENTRADA' ? `<button class="btn btn-icone" data-recibo="${l.id}" title="Gerar recibo" aria-label="Gerar recibo">${ICONE.doc}</button>` : ''}
                 ${l.pagoEm ? `<button class="btn btn-peq" data-reabrir="${l.id}">Desfazer</button>`
                   : `<button class="btn btn-peq" data-pagar="${l.id}">${l.tipo === 'ENTRADA' ? 'Recebido' : 'Pago'}</button>`}
                 <button class="btn btn-icone" data-editar="${l.id}" title="Editar" aria-label="Editar">${ICONE.editar}</button>
@@ -77,6 +91,21 @@ export async function renderFinanceiro(painel, ctx) {
   painel.querySelectorAll('[data-pagar]').forEach((b) => b.addEventListener('click', () => pagamento(b.dataset.pagar, hojeISO())));
   painel.querySelectorAll('[data-reabrir]').forEach((b) => b.addEventListener('click', () => pagamento(b.dataset.reabrir, null)));
   painel.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => formularioLancamento(ctx, achar(b.dataset.editar), recarregar)));
+  painel.querySelectorAll('[data-recibo]').forEach((b) => b.addEventListener('click', () =>
+    escolherEGerar({ cliente: ctx.cliente, lancamento: achar(b.dataset.recibo) }).catch((e) => aviso('Atenção', e.message))));
+
+  painel.querySelector('[data-novo-contrato]').addEventListener('click', () => formularioContrato(ctx, recarregar));
+  const contrato = (id) => contratos.find((c) => c.id === Number(id));
+  painel.querySelectorAll('[data-exito]').forEach((b) => b.addEventListener('click', () => formularioExito(ctx, contrato(b.dataset.exito), recarregar)));
+  painel.querySelectorAll('[data-excluir-contrato]').forEach((b) => b.addEventListener('click', () => {
+    const c = contrato(b.dataset.excluirContrato);
+    excluir({
+      titulo: 'Excluir contrato',
+      texto: `Excluir o contrato <strong>${esc(c.descricao)}</strong>? As parcelas ainda não recebidas saem do financeiro; as já recebidas continuam lá.`,
+      url: `/api/clientes/${ctx.id}/contratos/${c.id}`, depois: recarregar,
+    });
+  }));
+
   painel.querySelectorAll('[data-excluir]').forEach((b) => b.addEventListener('click', () => {
     const l = achar(b.dataset.excluir);
     excluir({ titulo: 'Excluir lançamento', texto: `Excluir <strong>${esc(l.descricao)}</strong> (${fmtMoeda(l.valor)})?`,
@@ -143,6 +172,141 @@ function formularioLancamento(ctx, l, aoSalvar) {
     };
     if (l) await api.put(`/api/clientes/${ctx.id}/lancamentos/${l.id}`, corpo);
     else await api.post(`/api/clientes/${ctx.id}/lancamentos`, corpo);
+    fechar();
+    await aoSalvar();
+  });
+}
+
+const TIPOS_CONTRATO = { FIXO: 'Valor fixo', MENSAL: 'Mensal', EXITO: 'Só êxito' };
+const pct = (v) => `${String(Number(v)).replace('.', ',')}%`;
+
+function resumoContrato(c) {
+  const partes = [];
+  if (c.tipo === 'FIXO') partes.push(c.parcelas > 1 ? `${fmtMoeda(c.valor)} em ${c.parcelas}x a partir de ${fmtData(c.primeiroVencimento)}` : `${fmtMoeda(c.valor)} à vista em ${fmtData(c.primeiroVencimento)}`);
+  if (c.tipo === 'MENSAL') partes.push(`${fmtMoeda(c.valor)} por mês, ${c.parcelas} ${c.parcelas === 1 ? 'mês' : 'meses'} a partir de ${fmtData(c.primeiroVencimento)}`);
+  if (c.percentualExito) partes.push(`${c.tipo === 'EXITO' ? '' : '+ '}${pct(c.percentualExito)} de êxito${c.exitoLancado ? ' (lançado)' : ''}`);
+  return partes.join(' · ');
+}
+
+function itemContrato(c) {
+  const total = Number(c.total);
+  const feito = total ? Math.round((Number(c.recebido) / total) * 100) : 0;
+  return `<li class="contrato">
+    <div class="contrato-cabeca">
+      <div>
+        <div class="principal">${esc(c.descricao)} <span class="tag">${TIPOS_CONTRATO[c.tipo]}</span></div>
+        <div class="sub">${resumoContrato(c)}${c.processoNumero ? ` · Proc. <a href="#/processos/${c.processoId}">${esc(c.processoNumero)}</a>` : ''}</div>
+      </div>
+      <div class="barra-acoes">
+        ${c.percentualExito ? `<button class="btn btn-peq" data-exito="${c.id}">Lançar êxito</button>` : ''}
+        <button class="btn btn-icone btn-perigo" data-excluir-contrato="${c.id}" title="Excluir contrato" aria-label="Excluir contrato">${ICONE.lixo}</button>
+      </div>
+    </div>
+    ${total ? `<div class="contrato-progresso" role="progressbar" aria-valuenow="${feito}" aria-valuemin="0" aria-valuemax="100"><span style="width:${feito}%"></span></div>
+    <div class="sub">Recebido <strong class="texto-ok">${fmtMoeda(c.recebido)}</strong> de ${fmtMoeda(c.total)} · falta ${fmtMoeda(c.aReceber)}${Number(c.atrasado) ? ` · <span class="texto-danger">${fmtMoeda(c.atrasado)} atrasado</span>` : ''} · ${c.pagos} de ${c.lancamentos} ${c.lancamentos === 1 ? 'lançamento recebido' : 'lançamentos recebidos'}</div>`
+      : '<div class="sub">Nada lançado ainda: quando a causa terminar, use "Lançar êxito".</div>'}
+  </li>`;
+}
+
+function formularioContrato(ctx, aoSalvar) {
+  const { el, fechar, erro } = abrirModal(`
+    <h2>Novo contrato de honorários</h2>
+    <p class="subtitulo">${esc(ctx.cliente.nome)}</p>
+    <div id="modal-erro"></div>
+    <form class="form" novalidate>
+      <div class="funcoes" role="radiogroup" aria-label="Tipo de contrato">
+        ${Object.entries(TIPOS_CONTRATO).map(([k, v], i) => `<label class="funcao"><input type="radio" name="tipo" value="${k}" ${i === 0 ? 'checked' : ''}>${v}</label>`).join('')}
+      </div>
+      <label>A que se refere <input type="text" name="descricao" maxlength="200" placeholder="Ex.: Reclamação trabalhista contra a empresa X"></label>
+      <div class="linha-2" data-so="FIXO MENSAL">
+        <label><span data-rotulo-valor>Valor total (R$)</span><input type="text" name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label><span data-rotulo-parcelas>Parcelas</span><input type="number" name="parcelas" min="1" max="120" value="1"></label>
+      </div>
+      <div class="linha-2">
+        <label data-so="FIXO MENSAL">1º vencimento <input type="date" name="primeiroVencimento" value="${hojeISO()}"></label>
+        <label><span>Êxito (%) <span class="opcional" data-exito-opcional>(opcional)</span></span><input type="text" name="percentualExito" inputmode="decimal" placeholder="Ex.: 30"></label>
+      </div>
+      <label><span>Processo <span class="opcional">(opcional)</span></span><select name="processoId">${opcoesProcessos(null)}</select></label>
+      <p class="nota" data-previa></p>
+      <div class="modal-rodape">
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Criar contrato</button>
+      </div>
+    </form>`);
+  const form = el.querySelector('form');
+  const f = form.elements;
+  const tipo = () => form.querySelector('input[name=tipo]:checked').value;
+
+  const atualizar = () => {
+    const t = tipo();
+    form.querySelectorAll('[data-so]').forEach((e) => { e.hidden = !e.dataset.so.split(' ').includes(t); });
+    form.querySelector('[data-rotulo-valor]').textContent = t === 'MENSAL' ? 'Valor por mês (R$)' : 'Valor total (R$)';
+    form.querySelector('[data-rotulo-parcelas]').textContent = t === 'MENSAL' ? 'Meses' : 'Parcelas';
+    form.querySelector('[data-exito-opcional]').hidden = t === 'EXITO';
+    const valor = parseMoeda(f.valor.value);
+    const n = Number(f.parcelas.value) || 1;
+    let previa = '';
+    if (t === 'FIXO' && valor > 0) previa = n > 1 ? `Serão criadas ${n} parcelas de cerca de ${fmtMoeda(Math.floor((valor / n) * 100) / 100)} no financeiro, uma por mês.` : `Será criado 1 lançamento de ${fmtMoeda(valor)} no financeiro.`;
+    if (t === 'MENSAL' && valor > 0) previa = `Serão criados ${n} lançamentos de ${fmtMoeda(valor)}, um por mês (total ${fmtMoeda(valor * n)}).`;
+    if (t === 'EXITO') previa = 'Nada é lançado agora: quando a causa terminar, use "Lançar êxito" e informe o valor obtido.';
+    form.querySelector('[data-previa]').textContent = previa;
+  };
+  form.querySelectorAll('input[name=tipo]').forEach((r) => r.addEventListener('change', atualizar));
+  [f.valor, f.parcelas].forEach((c) => c.addEventListener('input', atualizar));
+  atualizar();
+  f.descricao.focus();
+
+  aoEnviar(form, erro, async () => {
+    const t = tipo();
+    const valor = parseMoeda(f.valor.value);
+    const exito = f.percentualExito.value.trim() ? parseMoeda(f.percentualExito.value) : null;
+    if (!f.descricao.value.trim()) return erro('Informe a que se refere o contrato.');
+    if (t !== 'EXITO' && !(valor > 0)) return erro('Informe um valor válido (ex.: 1.500,00).');
+    if (exito != null && !(exito > 0 && exito <= 100)) return erro('A porcentagem de êxito deve ser entre 0,01 e 100.');
+    if (t === 'EXITO' && exito == null) return erro('Informe a porcentagem de êxito.');
+    await api.post(`/api/clientes/${ctx.id}/contratos`, {
+      tipo: t, descricao: f.descricao.value,
+      valor: t === 'EXITO' ? null : valor,
+      parcelas: t === 'EXITO' ? null : Number(f.parcelas.value) || 1,
+      primeiroVencimento: t === 'EXITO' ? null : f.primeiroVencimento.value || null,
+      percentualExito: exito,
+      processoId: f.processoId.value ? Number(f.processoId.value) : null,
+    });
+    fechar();
+    await aoSalvar();
+  });
+}
+
+function formularioExito(ctx, c, aoSalvar) {
+  const { el, fechar, erro } = abrirModal(`
+    <h2>Lançar honorários de êxito</h2>
+    <p class="subtitulo">${esc(c.descricao)} · ${pct(c.percentualExito)} de êxito</p>
+    <div id="modal-erro"></div>
+    <form class="form" novalidate>
+      <div class="linha-2">
+        <label>Valor obtido na causa (R$) <input type="text" name="valorObtido" inputmode="decimal" placeholder="0,00"></label>
+        <label>Vencimento <input type="date" name="vencimento" value="${hojeISO()}"></label>
+      </div>
+      <p class="nota" data-previa>Informe o valor obtido (acordo, condenação, levantamento).</p>
+      <div class="modal-rodape">
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Lançar no financeiro</button>
+      </div>
+    </form>`);
+  const form = el.querySelector('form');
+  const f = form.elements;
+  f.valorObtido.focus();
+  f.valorObtido.addEventListener('input', () => {
+    const v = parseMoeda(f.valorObtido.value);
+    form.querySelector('[data-previa]').textContent = v > 0
+      ? `Honorários: ${fmtMoeda(Math.round(v * Number(c.percentualExito)) / 100)} (${pct(c.percentualExito)} de ${fmtMoeda(v)}).`
+      : 'Informe o valor obtido (acordo, condenação, levantamento).';
+  });
+  aoEnviar(form, erro, async () => {
+    const v = parseMoeda(f.valorObtido.value);
+    if (!(v > 0)) return erro('Informe um valor válido (ex.: 50.000,00).');
+    if (!f.vencimento.value) return erro('Informe o vencimento.');
+    await api.post(`/api/clientes/${ctx.id}/contratos/${c.id}/exito`, { valorObtido: v, vencimento: f.vencimento.value });
     fechar();
     await aoSalvar();
   });

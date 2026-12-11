@@ -1,6 +1,7 @@
 package br.com.projetoadv.biblioteca;
 
 import br.com.projetoadv.model.Cliente;
+import br.com.projetoadv.model.Lancamento;
 import br.com.projetoadv.model.Processo;
 import br.com.projetoadv.model.Usuario;
 
@@ -49,7 +50,12 @@ public final class CamposDocumento {
             new Campo("advogado_telefone", "Telefone", "Advogado"),
             new Campo("cidade", "Cidade informada ao gerar (local da assinatura)", "Data e local"),
             new Campo("data_hoje", "Data de hoje (07/12/2026)", "Data e local"),
-            new Campo("data_extenso", "Data por extenso (7 de dezembro de 2026)", "Data e local"));
+            new Campo("data_extenso", "Data por extenso (7 de dezembro de 2026)", "Data e local"),
+            new Campo("recibo_valor", "Valor recebido (R$ 1.500,00)", "Recibo"),
+            new Campo("recibo_valor_extenso", "Valor por extenso (mil e quinhentos reais)", "Recibo"),
+            new Campo("recibo_referente", "A que se refere (descrição do lançamento)", "Recibo"),
+            new Campo("recibo_data", "Data do pagamento (dd/mm/aaaa)", "Recibo"),
+            new Campo("recibo_data_extenso", "Data do pagamento por extenso", "Recibo"));
 
     public static final Set<String> CHAVES = TODOS.stream().map(Campo::chave).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
@@ -61,7 +67,7 @@ public final class CamposDocumento {
         var v = new HashMap<String, String>();
         LocalDate hoje = LocalDate.now();
         put(v, "data_hoje", hoje.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-        put(v, "data_extenso", hoje.getDayOfMonth() + " de " + MESES[hoje.getMonthValue() - 1] + " de " + hoje.getYear());
+        put(v, "data_extenso", porExtenso(hoje));
         put(v, "cidade", cidade);
 
         if (adv != null) {
@@ -103,6 +109,22 @@ public final class CamposDocumento {
             put(v, "processo_valor_causa", moeda(p.getValorCausa()));
         }
         return v;
+    }
+
+    /** Campos do recibo de um lancamento recebido (Gerar recibo, no financeiro do cliente). */
+    public static Map<String, String> recibo(Lancamento l) {
+        var v = new HashMap<String, String>();
+        LocalDate data = l.getPagoEm() != null ? l.getPagoEm() : LocalDate.now();
+        put(v, "recibo_valor", moeda(l.getValor()));
+        put(v, "recibo_valor_extenso", Extenso.reais(l.getValor()));
+        put(v, "recibo_referente", l.getDescricao());
+        put(v, "recibo_data", data.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        put(v, "recibo_data_extenso", porExtenso(data));
+        return v;
+    }
+
+    static String porExtenso(LocalDate d) {
+        return d.getDayOfMonth() + " de " + MESES[d.getMonthValue() - 1] + " de " + d.getYear();
     }
 
     /**

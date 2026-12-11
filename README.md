@@ -33,7 +33,9 @@ Abra http://localhost:8080. O Maven é baixado sozinho pelo wrapper, então só 
 - Quem for excluído, desativado ou tiver a função ou o acesso alterados **é desconectado na hora**.
 - As senhas são guardadas com bcrypt e precisam ter no mínimo 8 caracteres. A sessão fica no cookie, com proteção CSRF.
 - **Esqueci minha senha:** na tela de login, a pessoa informa o e-mail e recebe um link de uso único, válido por 30 minutos, para criar uma senha nova. A resposta é a mesma exista ou não a conta (não revela quem está cadastrado). Só o resumo (SHA-256) do código do link fica no banco.
-  - **Conta de envio:** configure por variáveis de ambiente (nunca no código): `SPRING_MAIL_HOST` (ex.: smtp.gmail.com), `SPRING_MAIL_PORT` (587), `SPRING_MAIL_USERNAME` e `SPRING_MAIL_PASSWORD` (no Gmail, uma "senha de app"). O endereço do link vem de `jura.endereco`.
+  - **Conta de envio (Gmail):** rode o **`configurar-email.ps1`** (botão direito → "Executar com o PowerShell"). Ele explica como criar uma "senha de app" no Google (precisa da verificação em duas etapas), pergunta o e-mail e a senha de app e guarda tudo como variáveis de ambiente do usuário do Windows (`SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), nunca no código. Depois, reinicie o sistema.
+  - **Testar:** em **Colaboradores**, a gestora vê se o envio está configurado e tem o botão **Enviar e-mail de teste**, que manda uma mensagem para o próprio e-mail dela. Se o Gmail recusar o login, a tela explica que é preciso usar a senha de app.
+  - O endereço do link vem de `jura.endereco`.
   - Sem conta de envio configurada, a tela avisa e orienta a pedir à gestora, que pode definir uma senha nova em Colaboradores.
 - **Proteção do banco H2:** encerrar o sistema à força (processo finalizado, queda de energia) pode deixar o arquivo num estado em que o H2 volta para uma versão antiga ao ser aberto e fechado. A cada início, antes de abrir o banco, o sistema guarda uma cópia bruta em `data/recuperacao/antes-da-abertura.mv.db`, confere se o banco foi revertido e, se foi, o reconstrói com os dados mais novos (o arquivo anterior fica guardado na mesma pasta).
 - **Console do banco:** http://localhost:8080/h2-console. Use a JDBC URL `jdbc:h2:file:./data/escritorio`, usuário `sa` e senha vazia.
@@ -85,6 +87,10 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
   - **Arquivos:** envio por clique ou arrastando (até 25 MB por arquivo). PDF e imagens abrem no navegador; os demais são baixados. Os arquivos ficam em `./data/arquivos` com nome aleatório.
   - **Cálculos:** atualização de valores (correção acumulada, juros simples ou compostos ao mês, multa e honorários). O resultado aparece enquanto você digita e pode ser salvo no cliente.
   - **Financeiro:** entradas e saídas (honorários, acordos, custas, repasses…), por processo ou gerais. Mostra recebido, a receber, atrasado, saídas pagas e a pagar, saldo, e a conta bancária do cliente.
+    - **Contratos de honorários:** valor fixo (à vista ou parcelado; os centavos que sobram vão na última parcela), mensal (assessoria) ou só êxito, cada um com % de êxito opcional. Ao criar, as parcelas entram sozinhas no financeiro, com vencimento mês a mês. O card mostra quanto já foi recebido.
+    - **Lançar êxito:** informe o valor obtido no processo; o sistema calcula a porcentagem do contrato e cria o lançamento.
+    - **Excluir contrato:** tira as parcelas ainda não pagas; as já recebidas ficam no financeiro.
+    - **Recibo:** em um lançamento de entrada já pago, o botão de recibo gera o documento a partir de um modelo da categoria "Recibo" da Biblioteca.
 - **Página do processo** (`#/processos/{id}`): dados, próximo prazo, financeiro, tarefas e atividades da agenda daquele processo. É para ela que o botão "Ver processo" da agenda leva.
 - **Excluir** cliente ou processo é só para gestores, e só é permitido quando não há nada vinculado. Para processos encerrados, use o status Arquivado ou Encerrado.
 
@@ -153,10 +159,14 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
   - A lista completa está no botão **Campos automáticos**.
   - Um campo que não é automático, como `{{valor_honorarios}}`, vira uma pergunta na hora de gerar.
   - Um campo sem informação sai como "____________________".
+  - **Campos de recibo** (preenchidos quando o documento é gerado pelo botão de recibo do financeiro): `{{recibo_valor}}` (R$ 1.500,00), `{{recibo_valor_extenso}}` (mil e quinhentos reais), `{{recibo_referente}}` (descrição do lançamento), `{{recibo_data}}` e `{{recibo_data_extenso}}` (data do pagamento).
+- **Gerar em PDF:** na janela Gerar, escolha o formato **PDF**: o documento abre já preenchido e o sistema chama a impressão; escolha "Salvar como PDF" (folha A4 em pé). O formato escolhido fica lembrado.
+- **Assinatura digital:** fica fora do sistema. Assine o PDF no PJe ou no assinador gov.br.
 - **Papel timbrado:** fica guardado na categoria "Papel timbrado" para baixar e usar. Para um modelo sair no papel do escritório, monte o modelo já sobre o timbrado no Word.
 - **Editar sem baixar:** o botão **Editar** (só em .docx) abre o documento num editor dentro do sistema, com barra de formatação parecida com a do Word.
   - **Salvar** (ou Ctrl+S) grava uma nova versão; cabeçalho, logo, rodapé, tabelas, listas e campos `{{...}}` são mantidos.
   - Ao fechar com alterações não salvas, o sistema pergunta antes de descartar.
+  - **Salvar em PDF** (ou Ctrl+P), no topo do editor, imprime o documento em A4 com cabeçalho e rodapé em todas as páginas; na janela de impressão, escolha "Salvar como PDF".
   - O editor é o SuperDoc 2.39.0 (licença AGPL), carregado pela internet (cdn.jsdelivr.net) com versão fixa e verificação de integridade, e com a telemetria desligada. Sem internet, o botão Editar mostra "Não abriu" e o resto da biblioteca segue normal.
   - O SuperDoc baixa em tempo de uso um motor de leitura de .docx de licença própria (não aberta); ele não fica guardado neste repositório.
 - **Versões:** cada nova versão (pelo editor ou por "Enviar nova versão do arquivo", no menu ⋯) guarda a versão anterior. No menu ⋯, "Voltar para a versão anterior" desfaz a última troca. Só a última versão anterior fica guardada.
@@ -201,6 +211,7 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 - **Intimações (DJEN):** o sistema busca no Diário de Justiça Eletrônico Nacional tudo o que saiu em nome da OAB de cada advogado(a) ativo(a) cadastrado(a) em Colaboradores (número da OAB + UF). Não precisa de chave.
   - Menu **Intimações**: lista das não lidas (ou todas), com o texto da publicação, o processo (link, se já cadastrado) e o botão **Abrir no tribunal**.
   - Publicação de um processo cadastrado depois também fica vinculada a ele na próxima consulta.
+  - **Criar prazo:** em cada intimação, abre a contagem pronta: informe os dias (atalhos 5, 8, 10, 15 e 30) e o sistema mostra a disponibilização, a publicação (1º dia útil seguinte), o início da contagem (1º dia útil após a publicação) e o vencimento em dias úteis, com os feriados e o recesso do caminho (Lei 11.419/2006, art. 4º). O prazo final interno sugerido é 2 dias úteis antes do vencimento. Ao confirmar, vira uma tarefa de prioridade alta para o responsável (vinculada ao processo, se cadastrado), a intimação é marcada como lida e passa a mostrar "Prazo criado · vence dd/mm". Excluir a tarefa desfaz o vínculo.
 - **Movimentações (DataJud – CNJ):** andamentos de cada processo **ativo**, pelo número CNJ (o tribunal sai do próprio número: 8.26 = TJSP, 5.02 = TRT2, 4.03 = TRF3…).
   - Aparecem no card **Movimentações nos tribunais** da página do processo, com o botão **Consultar agora**.
   - Na primeira consulta de um processo o histórico entra como já lido; depois, só o que é novo vira alerta.
@@ -216,25 +227,25 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
 
 - Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real.
 - `TesteApi` é a base dos testes da API: sobe o sistema e cria uma gestora e uma colaboradora de teste.
-- Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro, biblioteca (modelo .docx preenchido), feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx) e tribunais (DJEN e DataJud simulados: os testes nunca acessam a internet).
+- Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro e contratos de honorários (parcelas, êxito, recibo), valor por extenso, biblioteca (modelo .docx preenchido), e-mail de teste, feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx) e tribunais (DJEN e DataJud simulados, prazo a partir da intimação: os testes nunca acessam a internet). Nenhum teste envia e-mail de verdade, mesmo com o Gmail configurado.
 
 ## Estrutura
 
 ```
 src/main/java/br/com/projetoadv/
-  model/        entidades: Usuario, Cliente, Processo, Evento (agenda), Tarefa, Atendimento, Anexo, Calculo, Lancamento, Documento,
+  model/        entidades: Usuario, Cliente, Processo, Evento (agenda), Tarefa, Atendimento, Anexo, Calculo, Lancamento, ContratoHonorarios, Documento,
                 Publicacao (DJEN), Movimentacao (DataJud)
                 (getters/setters gerados pelo Lombok: @Getter e @Setter)
   repository/   acesso ao banco (Spring Data JPA)
                 Controllers e serviços recebem as dependências pelo construtor gerado com @RequiredArgsConstructor (Lombok).
-  auth/         Spring Security, login/cadastro (/api/auth), esqueci minha senha (/api/auth/senha), colaboradores (/api/colaboradores, /api/usuarios)
+  auth/         Spring Security, login/cadastro (/api/auth), esqueci minha senha (/api/auth/senha), colaboradores (/api/colaboradores, /api/usuarios), e-mail de teste (/api/usuarios/email-teste)
   agenda/       API /api/agenda (atividades) e /api/processos/opcoes
   cliente/      API /api/clientes (lista, ficha, cadastro, busca), atendimentos e arquivos do cliente
   processo/     API /api/processos (cadastro e ficha do processo)
   tarefa/       API /api/tarefas (quadro, modelos, subtarefas, comentários, anexos)
   arquivo/      Armazenamento: grava/serve arquivos enviados (clientes e tarefas)
   calculo/      API /api/calculos/simular e cálculos salvos do cliente
-  financeiro/   API /api/clientes/{id}/financeiro e lançamentos
+  financeiro/   API /api/clientes/{id}/financeiro, lançamentos e contratos de honorários (/api/clientes/{id}/contratos)
   dashboard/    API /api/dashboard
   alerta/       API /api/alertas (prazos de processos, tarefas, agenda e financeiro)
   biblioteca/   API /api/biblioteca (documentos do escritório, preenchimento de .docx com {{campos}})
@@ -245,7 +256,7 @@ src/main/java/br/com/projetoadv/
   tribunal/     Djen e Datajud (clientes das APIs públicas), Tribunais (consulta e agendamento 7h/13h) e API /api/tribunais
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (proteção contra reversão do H2 e gravação automática no disco)
-src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações, V5 = links de nova senha)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações, V5 = links de nova senha, V6 = versões de documento, V7 = prazo da intimação, V8 = contratos de honorários)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)

@@ -5,6 +5,7 @@ import { ICONE } from '../icones.js';
 import { esc, fmtData, fmtDataHora } from '../util.js';
 import { usuarioAtual, atualizarBadgeAlertas } from '../app.js';
 import { abrirModal, aoEnviar, aviso } from '../modal.js';
+import { abrirTarefa } from '../tarefaDetalhe.js';
 
 const estado = { todas: false, abertas: new Set() };
 
@@ -61,6 +62,11 @@ export async function renderIntimacoes(el) {
       if (estado.abertas.has(id)) estado.abertas.delete(id); else estado.abertas.add(id);
       li.classList.toggle('aberta', estado.abertas.has(id));
     });
+    li.querySelector('[data-criar-prazo]')?.addEventListener('click', () => criarPrazo(lista.find((i) => i.id === id), recarregar));
+    li.querySelector('[data-ver-tarefa]')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      abrirTarefa(Number(ev.currentTarget.dataset.verTarefa), { aoMudar: recarregar });
+    });
     li.querySelector('[data-lida]').addEventListener('click', async (ev) => {
       ev.stopPropagation();
       await api.patch(`/api/tribunais/intimacoes/${id}`, { lida: li.dataset.lida !== 'true' });
@@ -93,13 +99,16 @@ function itemIntimacao(i) {
     <button type="button" class="intimacao-cabeca" data-expandir aria-label="Mostrar o texto">
       <span class="intimacao-data">${fmtData(i.data)}</span>
       <span class="intimacao-corpo">
-        <span class="principal">${esc(i.tipo || 'Publicação')}${i.lida ? '' : ' <span class="tag warn">Nova</span>'}</span>
+        <span class="principal">${esc(i.tipo || 'Publicação')}${i.lida ? '' : ' <span class="tag warn">Nova</span>'}${i.tarefaPrazoFatal ? ` <span class="tag">Prazo até ${fmtData(i.tarefaPrazoFatal)}</span>` : ''}</span>
         <span class="sub">${[esc(i.tribunal), esc(i.orgao), i.advogadoNome ? 'em nome de ' + esc(i.advogadoNome) : ''].filter(Boolean).join(' · ')}</span>
       </span>
     </button>
     <div class="intimacao-processo sub">${processo}</div>
     <div class="intimacao-texto">${esc(i.texto || 'O diário não trouxe o texto desta comunicação.')}</div>
     <div class="intimacao-acoes">
+      ${i.tarefaId
+        ? `<a class="btn btn-peq" href="#/tarefas" data-ver-tarefa="${i.tarefaId}">${ICONE.check}Prazo criado${i.tarefaPrazoFatal ? ' · vence ' + fmtData(i.tarefaPrazoFatal) : ''}</a>`
+        : `<button type="button" class="btn btn-primario btn-peq" data-criar-prazo>${ICONE.mais}Criar prazo</button>`}
       ${i.link ? `<a class="btn btn-peq" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${ICONE.abrir}Abrir no tribunal</a>` : ''}
       <button type="button" class="btn btn-peq" data-lida>${i.lida ? 'Marcar como não lida' : `${ICONE.check}Marcar como lida`}</button>
     </div>
@@ -145,4 +154,102 @@ function formularioChave(depois) {
     fechar();
     await depois();
   });
+}
+
+/**
+ * "Criar prazo": conta os dias uteis a partir da disponibilizacao (feriados e recesso cadastrados)
+ * e cria a tarefa com prazo fatal no vencimento e prazo final 2 dias uteis antes.
+ */
+async function criarPrazo(intimacao, depois) {
+  const pessoas = await api.get('/api/colaboradores');
+  const responsavel = intimacao.advogadoId ?? usuarioAtual.id;
+  const titulo = `Prazo: ${intimacao.tipo || 'intimação'}${intimacao.numeroProcesso ? ' · Proc. ' + intimacao.numeroProcesso : ''}`;
+  const { el, fechar, erro } = abrirModal(`
+    <h2>Criar prazo</h2>
+    <p class="subtitulo">${esc(intimacao.tribunal || '')} · ${esc(intimacao.orgao || '')}${intimacao.clienteNome ? ' · ' + esc(intimacao.clienteNome) : ''}</p>
+    <div id="modal-erro"></div>
+    <form class="form" novalidate>
+      <label>Tarefa <input type="text" name="titulo" maxlength="200" value="${esc(titulo.slice(0, 200))}"></label>
+      <div class="linha-2">
+        <label>Prazo em dias úteis <input type="number" name="dias" min="1" max="365" value="15"></label>
+        <label>Responsável <select name="responsavel">${pessoas.map((p) =>
+          `<option value="${p.id}" ${p.id === responsavel ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>
+      </div>
+      <div class="atalhos-dias" role="group" aria-label="Prazos comuns">
+        ${[5, 8, 10, 15, 30].map((n) => `<button type="button" class="btn btn-peq" data-dias="${n}">${n} dias</button>`).join('')}
+      </div>
+      <div class="contagem-prazo" data-contagem><p class="nota">Calculando…</p></div>
+      <div class="linha-2">
+        <label>Prazo final (meta) <input type="date" name="prazo"></label>
+        <label>Prazo fatal (vencimento) <input type="date" name="prazoFatal"></label>
+      </div>
+      ${intimacao.processoId ? '' : `<p class="nota">O processo ${esc(intimacao.numeroProcesso || '')} não está cadastrado no sistema: a tarefa fica sem processo vinculado.</p>`}
+      <div class="modal-rodape">
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Criar tarefa</button>
+      </div>
+    </form>`);
+  const form = el.querySelector('form');
+  const caixa = el.querySelector('[data-contagem]');
+
+  const calcular = async () => {
+    const dias = Number(form.elements.dias.value);
+    if (!(dias >= 1 && dias <= 365)) { caixa.innerHTML = '<p class="nota">Informe de 1 a 365 dias úteis.</p>'; return; }
+    try {
+      const c = await api.get(`/api/tribunais/intimacoes/${intimacao.id}/contagem?dias=${dias}`);
+      form.elements.prazo.value = c.prazoFinal;
+      form.elements.prazoFatal.value = c.vencimento;
+      caixa.innerHTML = `
+        <ol class="passos-prazo">
+          <li><span>Disponibilizada no DJEN</span><strong>${fmtData(c.disponibilizada)}</strong></li>
+          <li><span>Considera-se publicada</span><strong>${fmtData(c.publicada)}</strong></li>
+          <li><span>Início da contagem</span><strong>${fmtData(c.inicio)}</strong></li>
+          <li class="vence"><span>Vence (${c.dias} dias úteis)</span><strong>${fmtData(c.vencimento)}</strong></li>
+        </ol>
+        ${resumoNaoUteis(c.naoUteis)}`;
+    } catch (e) {
+      caixa.innerHTML = `<p class="nota">${esc(e.message)}</p>`;
+    }
+  };
+  let espera;
+  form.elements.dias.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(calcular, 300); });
+  el.querySelectorAll('[data-dias]').forEach((b) => b.addEventListener('click', () => {
+    form.elements.dias.value = b.dataset.dias;
+    calcular();
+  }));
+  await calcular();
+
+  aoEnviar(form, erro, async () => {
+    const f = form.elements;
+    if (!f.titulo.value.trim()) return erro('Informe o nome da tarefa.');
+    if (!f.prazoFatal.value) return erro('Informe o prazo fatal.');
+    const linhas = [`Intimação de ${fmtData(intimacao.data)} · ${intimacao.tribunal || ''} · ${intimacao.orgao || ''}`];
+    if (intimacao.link) linhas.push(intimacao.link);
+    if (intimacao.texto) linhas.push('', intimacao.texto.slice(0, 3500));
+    const r = await api.post('/api/tarefas', {
+      titulo: f.titulo.value.trim(),
+      descricao: linhas.join('\n').slice(0, 4000),
+      atribuidoAId: Number(f.responsavel.value),
+      prazo: f.prazo.value || null,
+      prazoFatal: f.prazoFatal.value,
+      prioridade: 'ALTA',
+      modelo: 'Prazo de intimação',
+      processoId: intimacao.processoId ?? null,
+    });
+    await api.put(`/api/tribunais/intimacoes/${intimacao.id}/tarefa`, { tarefaId: r.tarefa.id });
+    fechar();
+    atualizarBadgeAlertas();
+    await depois();
+  });
+}
+
+/** Feriados, suspensoes e recesso que ficaram de fora da contagem (o recesso vira uma linha so). */
+function resumoNaoUteis(lista) {
+  if (!lista.length) return '<p class="nota sem-margem">Nenhum feriado no período: só os fins de semana ficaram de fora.</p>';
+  const itens = [];
+  const recesso = lista.filter((d) => d.tipo === 'RECESSO');
+  const noRecesso = (d) => recesso.length && d.data > recesso[0].data && d.data < recesso[recesso.length - 1].data;
+  lista.filter((d) => d.tipo !== 'RECESSO' && !noRecesso(d)).forEach((d) => itens.push(`${fmtData(d.data)}: ${esc(d.descricao)}`));
+  if (recesso.length) itens.push(`${fmtData(recesso[0].data)} a ${fmtData(recesso[recesso.length - 1].data)}: recesso forense`);
+  return `<p class="nota sem-margem">Não contados (além dos fins de semana): ${itens.join(' · ')}.</p>`;
 }

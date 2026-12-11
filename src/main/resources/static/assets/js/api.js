@@ -74,18 +74,23 @@ function nomeDoArquivo(resp, padrao) {
  * Retorna os cabecalhos da resposta (ex.: X-Salvo-No-Cliente).
  */
 async function baixarArquivo(url, body) {
-  let resp = await enviar('POST', url, body, {}, false);
-  if (resp.status === 403) resp = await enviar('POST', url, body, {}, true);
-  if (!resp.ok) await tratar(resp, url); // lanca o erro com a mensagem do servidor
-  const blob = await resp.blob();
+  const { blob, nome, headers } = await receberArquivo(url, body);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = nomeDoArquivo(resp, 'documento.docx');
+  link.download = nome;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-  return resp.headers;
+  return headers;
+}
+
+/** POST que devolve um arquivo, sem baixar: { blob, nome, headers } (ex.: abrir o documento gerado para PDF). */
+async function receberArquivo(url, body) {
+  let resp = await enviar('POST', url, body, {}, false);
+  if (resp.status === 403) resp = await enviar('POST', url, body, {}, true);
+  if (!resp.ok) await tratar(resp, url); // lanca o erro com a mensagem do servidor
+  return { blob: await resp.blob(), nome: nomeDoArquivo(resp, 'documento.docx'), headers: resp.headers };
 }
 
 export const MAX_MB = 25; // mesmo limite do servidor
@@ -102,6 +107,7 @@ async function enviarArquivo(url, arquivo, campos = {}) {
 
 export const api = {
   baixar: baixarArquivo,
+  receber: receberArquivo,
   enviarArquivo,
   get: (url) => request('GET', url),
   post: (url, body) => request('POST', url, body),

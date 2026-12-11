@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { ICONE } from '../icones.js';
 import { esc, iniciais, mascaraCpf, mascaraTelefone, UFS } from '../util.js';
 import { usuarioAtual, atualizarPendentes } from '../app.js';
-import { abrirModal, aoEnviar, confirmar, excluir } from '../modal.js';
+import { abrirModal, aoEnviar, aviso, confirmar, excluir } from '../modal.js';
 
 /**
  * Colaboradores do escritorio.
@@ -11,7 +11,10 @@ import { abrirModal, aoEnviar, confirmar, excluir } from '../modal.js';
  */
 export async function renderColaboradores(el) {
   const gestor = usuarioAtual.gestor;
-  const lista = await api.get(gestor ? '/api/usuarios' : '/api/colaboradores');
+  const [lista, email] = await Promise.all([
+    api.get(gestor ? '/api/usuarios' : '/api/colaboradores'),
+    gestor ? api.get('/api/usuarios/email-teste').catch(() => null) : null,
+  ]);
 
   const inativos = lista.filter((u) => !u.ativo);
   const advogados = lista.filter((u) => u.ativo && u.perfil === 'ADVOGADO');
@@ -19,12 +22,28 @@ export async function renderColaboradores(el) {
 
   el.innerHTML = `
     <div id="colab-erro"></div>
+    ${email ? faixaEmail(email) : ''}
     ${gestor && inativos.length ? secao('Aguardando aprovação ou desativados', inativos) : ''}
     ${secao('Advogados', advogados, 'Nenhum advogado cadastrado.')}
     ${secao('Administrativo', administrativo, 'Nenhum colaborador administrativo cadastrado.')}`;
 
   const recarregar = async () => { await renderColaboradores(el); atualizarPendentes(); };
   const mostrarErro = (msg) => { el.querySelector('#colab-erro').innerHTML = `<div class="erro">${esc(msg)}</div>`; };
+
+  el.querySelector('[data-email-teste]')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Enviando…';
+    try {
+      const r = await api.post('/api/usuarios/email-teste', {});
+      aviso('E-mail enviado', r.mensagem);
+    } catch (e) {
+      aviso('O e-mail não foi enviado', e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Enviar e-mail de teste';
+    }
+  });
 
   el.querySelectorAll('button[data-acao]').forEach((btn) => btn.addEventListener('click', async () => {
     const u = lista.find((x) => x.id === Number(btn.dataset.id));
@@ -52,6 +71,17 @@ export async function renderColaboradores(el) {
       mostrarErro(e.message);
     }
   }));
+}
+
+/** Situacao do envio de e-mails (so gestor): usado pelo "Esqueci minha senha". */
+function faixaEmail({ configurado, remetente }) {
+  const texto = configurado
+    ? `Envio de e-mails configurado${remetente ? ` · remetente <strong>${esc(remetente)}</strong>` : ''}.`
+    : 'Envio de e-mails ainda não configurado: rode o <strong>configurar-email.ps1</strong> na pasta do sistema e reinicie.';
+  return `<section class="secao faixa-email">
+    <p class="muted">${texto}</p>
+    ${configurado ? '<button class="btn btn-peq" data-email-teste>Enviar e-mail de teste</button>' : ''}
+  </section>`;
 }
 
 function secao(titulo, lista, vazio = '') {

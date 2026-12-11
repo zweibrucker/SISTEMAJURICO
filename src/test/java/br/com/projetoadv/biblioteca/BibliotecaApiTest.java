@@ -17,12 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Biblioteca: envia um modelo .docx com {{campos}} e gera o documento preenchido com os dados do cliente. */
-class BibliotecaApiTest extends TesteApi {
+public class BibliotecaApiTest extends TesteApi {
 
     private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     /** .docx minimo com um paragrafo de texto. */
-    static byte[] docx(String texto) throws Exception {
+    public static byte[] docx(String texto) throws Exception {
         var saida = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(saida)) {
             zip.putNextEntry(new ZipEntry("[Content_Types].xml"));
@@ -37,7 +37,7 @@ class BibliotecaApiTest extends TesteApi {
         return saida.toByteArray();
     }
 
-    static String documentoXml(byte[] docx) throws Exception {
+    public static String documentoXml(byte[] docx) throws Exception {
         try (var zip = new ZipInputStream(new ByteArrayInputStream(docx))) {
             for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
                 if (e.getName().equals("word/document.xml")) return new String(zip.readAllBytes(), StandardCharsets.UTF_8);
