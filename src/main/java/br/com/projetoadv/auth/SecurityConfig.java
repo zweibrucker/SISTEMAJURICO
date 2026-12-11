@@ -20,6 +20,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -27,6 +28,9 @@ public class SecurityConfig {
     /** Nomes proprios para nao colidir com cookies de outros sistemas rodando em localhost. */
     public static final String CSRF_COOKIE = "ESCRITORIO_XSRF";
     public static final String CSRF_HEADER = "X-ESCRITORIO-XSRF";
+
+    /** Freio contra adivinhacao de senha e abuso das telas publicas. */
+    private final LimiteTentativas limite = new LimiteTentativas();
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, UsuarioRepository usuarios) throws Exception {
@@ -39,7 +43,7 @@ public class SecurityConfig {
                 // Somente o necessario para a tela de login fica publico
                 .requestMatchers("/login.html", "/assets/css/**", "/assets/img/**", "/assets/fonts/**", "/assets/js/login.js",
                         "/assets/js/api.js", "/assets/js/util.js",
-                        "/favicon.ico", "/error", "/api/auth/cadastro", "/api/auth/csrf", "/api/auth/senha/**").permitAll()
+                        "/favicon.ico", "/error", "/api/saude", "/api/auth/cadastro", "/api/auth/csrf", "/api/auth/senha/**").permitAll()
                 .requestMatchers("/api/usuarios/**").hasRole("GESTOR")
                 // Excluir cliente ou processo inteiro: somente gestor
                 .requestMatchers(HttpMethod.DELETE, "/api/clientes/*", "/api/processos/*").hasRole("GESTOR")
@@ -56,8 +60,12 @@ public class SecurityConfig {
                 .loginProcessingUrl("/api/auth/login")
                 .usernameParameter("email")
                 .passwordParameter("senha")
-                .successHandler((req, res, auth) -> res.setStatus(HttpStatus.OK.value()))
+                .successHandler((req, res, auth) -> {
+                    limite.entrou(req);
+                    res.setStatus(HttpStatus.OK.value());
+                })
                 .failureHandler((req, res, ex) -> {
+                    if (!(ex instanceof DisabledException)) limite.falhou(req);
                     res.setStatus(HttpStatus.UNAUTHORIZED.value());
                     res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write(ex instanceof DisabledException
@@ -89,7 +97,8 @@ public class SecurityConfig {
             .headers(h -> h.frameOptions(f -> f.sameOrigin()))
 
             // Encerra na hora a sessao de quem foi excluido, desativado ou teve a funcao alterada
-            .addFilterBefore(new SessaoValidaFilter(usuarios), AuthorizationFilter.class);
+            .addFilterBefore(new SessaoValidaFilter(usuarios), AuthorizationFilter.class)
+            .addFilterBefore(limite, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

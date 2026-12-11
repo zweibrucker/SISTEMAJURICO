@@ -1,0 +1,16 @@
+# Receita do Render (plano gratuito). No painel do Render: New > Blueprint > escolher este repositorio.
+# O unico valor secreto e o DATABASE_URL: cole o "Connection string" do painel do Neon quando o Render pedir.
+services:
+  - type: web
+    name: jura
+    runtime: docker
+    plan: free
+    region: virginia            # mesmo lugar do banco no Neon (AWS us-east-1), para as telas serem rapidas
+    branch: main
+    autoDeploy: true            # cada envio ao GitHub publica a versao nova
+    healthCheckPath: /api/saude
+    envVars:
+      - key: JURA_PERFIL
+        value: render
+      - key: DATABASE_URL
+        sync: false             # secreto: colado no painel, nunca no codigo

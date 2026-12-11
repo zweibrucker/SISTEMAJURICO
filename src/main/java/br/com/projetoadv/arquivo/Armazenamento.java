@@ -1,7 +1,9 @@
 package br.com.projetoadv.arquivo;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -17,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -24,7 +27,8 @@ import java.util.UUID;
 import static br.com.projetoadv.config.Erro.*;
 
 /**
- * Guarda arquivos enviados em disco (app.arquivos.dir) com nome UUID e os devolve com cabecalhos seguros.
+ * Guarda arquivos enviados em disco (app.arquivos.dir) ou, na hospedagem sem disco, no banco
+ * (jura.arquivos.no-banco=true, tabela arquivo_conteudo), com nome UUID, e os devolve com cabecalhos seguros.
  * Apenas PDF e imagens abrem no navegador; o resto e sempre baixado.
  */
 @Component
@@ -40,10 +44,15 @@ public class Armazenamento {
     public record Recebido(String nomeOriginal, String nomeArmazenado, String tipoConteudo, long tamanho) {}
 
     private final Path pasta;
+    /** Com jura.arquivos.no-banco=true (hospedagem sem disco), o conteudo fica na tabela arquivo_conteudo. */
+    private final JdbcTemplate banco;
 
-    public Armazenamento(@Value("${app.arquivos.dir:./data/arquivos}") String pasta) throws IOException {
+    public Armazenamento(@Value("${app.arquivos.dir:./data/arquivos}") String pasta,
+                         @Value("${jura.arquivos.no-banco:false}") boolean noBanco,
+                         JdbcTemplate jdbc) throws IOException {
+        this.banco = noBanco ? jdbc : null;
         this.pasta = Path.of(pasta).toAbsolutePath().normalize();
-        Files.createDirectories(this.pasta);
+        if (!noBanco) Files.createDirectories(this.pasta);
     }
 
     public Recebido salvar(MultipartFile arquivo) {
@@ -52,8 +61,14 @@ public class Armazenamento {
         }
         String nome = nomeSeguro(arquivo.getOriginalFilename());
         String armazenado = UUID.randomUUID().toString();
-        try (var in = arquivo.getInputStream()) {
-            Files.copy(in, pasta.resolve(armazenado), StandardCopyOption.REPLACE_EXISTING);
+        try {
+            if (banco != null) {
+                gravarNoBanco(armazenado, arquivo.getBytes());
+            } else {
+                try (var in = arquivo.getInputStream()) {
+                    Files.copy(in, pasta.resolve(armazenado), StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Não foi possível salvar o arquivo.");
         }
@@ -65,15 +80,33 @@ public class Armazenamento {
         String nome = nomeSeguro(nomeOriginal);
         String armazenado = UUID.randomUUID().toString();
         try {
-            Files.write(pasta.resolve(armazenado), conteudo);
+            if (banco != null) gravarNoBanco(armazenado, conteudo);
+            else Files.write(pasta.resolve(armazenado), conteudo);
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Não foi possível salvar o arquivo.");
         }
         return new Recebido(nome, armazenado, tipo, conteudo.length);
     }
 
+    /** Grava (ou substitui) o conteudo na tabela arquivo_conteudo. Usado tambem para levar a pasta ao banco. */
+    public void gravarNoBanco(String armazenado, byte[] conteudo) {
+        banco.update("delete from arquivo_conteudo where nome_armazenado = ?", armazenado);
+        banco.update("insert into arquivo_conteudo (nome_armazenado, conteudo, tamanho, criado_em) values (?, ?, ?, ?)",
+                armazenado, conteudo, conteudo.length, LocalDateTime.now());
+    }
+
+    public boolean noBanco() {
+        return banco != null;
+    }
+
     /** Conteudo de um arquivo guardado (ex.: modelo .docx a ser preenchido). */
     public byte[] ler(String armazenado) {
+        if (banco != null) {
+            var achados = banco.query("select conteudo from arquivo_conteudo where nome_armazenado = ?",
+                    (r, i) -> r.getBytes(1), armazenado);
+            if (achados.isEmpty()) throw naoEncontrado("Arquivo não encontrado no servidor.");
+            return achados.get(0);
+        }
         try {
             return Files.readAllBytes(pasta.resolve(armazenado));
         } catch (IOException e) {
@@ -81,8 +114,12 @@ public class Armazenamento {
         }
     }
 
-    /** Apaga do disco (ignora se ja nao existir). */
+    /** Apaga o conteudo (ignora se ja nao existir). */
     public void apagar(String armazenado) {
+        if (banco != null) {
+            banco.update("delete from arquivo_conteudo where nome_armazenado = ?", armazenado);
+            return;
+        }
         try {
             Files.deleteIfExists(pasta.resolve(armazenado));
         } catch (IOException e) {
@@ -91,9 +128,15 @@ public class Armazenamento {
     }
 
     public ResponseEntity<Resource> resposta(String armazenado, String nomeOriginal, String tipo, long tamanho, boolean baixar) {
-        Path caminho = pasta.resolve(armazenado);
-        if (!Files.isRegularFile(caminho)) {
-            throw naoEncontrado("Arquivo não encontrado no servidor.");
+        Resource corpo;
+        if (banco != null) {
+            corpo = new ByteArrayResource(ler(armazenado));
+        } else {
+            Path caminho = pasta.resolve(armazenado);
+            if (!Files.isRegularFile(caminho)) {
+                throw naoEncontrado("Arquivo não encontrado no servidor.");
+            }
+            corpo = new FileSystemResource(caminho);
         }
         boolean inline = !baixar && visualizavel(tipo);
         var disposicao = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
@@ -102,7 +145,7 @@ public class Armazenamento {
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposicao.toString())
                 .contentType(inline ? MediaType.parseMediaType(tipo) : MediaType.APPLICATION_OCTET_STREAM)
                 .contentLength(tamanho)
-                .body(new FileSystemResource(caminho));
+                .body(corpo);
     }
 
     public static boolean visualizavel(String tipo) {

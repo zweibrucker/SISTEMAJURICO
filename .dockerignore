@@ -1,0 +1,10 @@
+# Nunca entram na imagem: banco local, arquivos dos clientes, compilacoes e logs
+data/
+target/
+.git/
+.vscode/
+.idea/
+.claude/
+*.log
+app.err
+pid.txt

@@ -58,13 +58,24 @@ O sistema continua abrindo no computador, mas os dados podem ficar num PostgreSQ
 - **Plano gratuito:** o Neon desliga o banco depois de 5 minutos sem uso e religa sozinho na consulta seguinte (cerca de 1 segundo). Por isso o sistema não mantém conexões paradas abertas (`application-nuvem.properties`). O Neon permite voltar o banco a qualquer momento das últimas horas (restore) pelo painel.
 - **Estrutura:** no PostgreSQL ela começa direto na versão 8 (`db/migration/postgresql/V8__estrutura_completa.sql`, equivalente às versões 1 a 8 do H2). Toda mudança nova (V9 em diante) precisa de um script em cada pasta, `h2` e `postgresql`.
 
-## Hospedagem (futuro)
+## Hospedagem na internet (Render, plano gratuito)
 
-```powershell
-.\mvnw.cmd package
-java -jar target\escritorio-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod,nuvem
-```
-O perfil `prod` só define a porta (`PORT`); o banco vem do perfil `nuvem` (mesmas variáveis `JURA_BANCO_*`).
+O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de crédito: [Render](https://render.com), plano Free, servidor na Virgínia (EUA), ao lado de um banco do Neon na mesma região (`aws-us-east-1`).
+
+- **Como publicar:** no Render, *New → Blueprint* e escolha este repositório. A receita está em `render.yaml` (empacotamento em `Dockerfile`). O único valor secreto é o **`DATABASE_URL`**: cole o "Connection string" do painel do Neon quando o Render pedir. O sistema converte esse endereço sozinho (`hospedagem/BancoDaUrl`) e não sobe sem ele (nunca cai num banco temporário).
+- **Cada envio ao GitHub publica a versão nova** (o Render compila de novo, o que leva alguns minutos).
+- **Perfil `render`** (`application-render.properties`):
+  - os documentos da Biblioteca e os anexos ficam **dentro do banco** (tabela `arquivo_conteudo`, `jura.arquivos.no-banco=true`), porque o plano grátis não tem disco;
+  - o sistema **se visita a cada 10 minutos** (`/api/saude`) para o Render não desligá-lo; as 750 horas grátis por mês cobrem o mês inteiro, e as consultas das 7h e 13h continuam rodando;
+  - cookie de sessão só por HTTPS, sem logs de depuração e horário de Brasília (`TZ` no `Dockerfile`).
+- **Freio de tentativas** (vale em qualquer lugar): 5 senhas erradas para o mesmo e-mail a partir do mesmo endereço bloqueiam o login por 15 minutos; cadastro e "Esqueci minha senha" aceitam até 10 pedidos a cada 15 minutos por endereço.
+- **Limites do plano grátis:** 512 MB de memória; a primeira publicação e cada reinício levam alguns minutos. O espaço do banco grátis (0,5 a 1 GB) é dividido entre dados e arquivos.
+- **E-mail:** o Render grátis bloqueia o envio por SMTP (Gmail). Na internet, o "Esqueci minha senha" não envia o link: a gestora define a senha nova em Colaboradores.
+- **Levar os dados de um banco para outro** (ex.: do Neon de São Paulo para o da Virgínia, com os arquivos do computador), com o banco de destino configurado (`JURA_BANCO_*`) e o de origem em `JURA_ORIGEM_DATABASE_URL`:
+  ```powershell
+  java -jar target\escritorio-0.0.1-SNAPSHOT.jar --server.port=8097 --jura.tribunais.cron=- --jura.copiar-de-postgres=true --jura.importar-arquivos=data/arquivos
+  ```
+  As mesmas travas da cópia do H2 valem aqui (banco vazio, mesma versão, tudo ou nada, contagem conferida). A importação de arquivos leva só os que têm registro no sistema e pode ser repetida sem duplicar.
 
 ## Agenda
 
@@ -244,7 +255,7 @@ O perfil `prod` só define a porta (`PORT`); o banco vem do perfil `nuvem` (mesm
 ```
 
 - Rodam sempre num banco **em memória** (`src/test/resources/config/application.properties`): nunca tocam no banco real, nem no da nuvem, mesmo com ele configurado no Windows.
-- **No PostgreSQL:** `.\mvnw.cmd test -Dbanco=postgres` roda os mesmos testes num PostgreSQL 18 temporário (baixado pelo Maven na primeira vez e apagado ao terminar), igual ao da nuvem. Nesse modo também roda o teste da cópia H2 → PostgreSQL. Para ensaiar a cópia com uma cópia de um banco real, sem nada sair do computador: acrescente `-Dtest=CopiaH2ParaPostgresTest -Dcopia.origem=C:/caminho/copia-do-banco` (sem o `.mv.db`).
+- **No PostgreSQL:** `.\mvnw.cmd test -Dbanco=postgres` roda os mesmos testes num PostgreSQL 18 temporário (baixado pelo Maven na primeira vez e apagado ao terminar), igual ao da nuvem. Nesse modo também roda o teste da cópia H2 → PostgreSQL. Para ensaiar a cópia com uma cópia de um banco real, sem nada sair do computador: acrescente `-Dtest=CopiaParaNuvemTest -Dcopia.origem=C:/caminho/copia-do-banco` (sem o `.mv.db`).
 - `TesteApi` é a base dos testes da API: sobe o sistema e cria uma gestora e uma colaboradora de teste.
 - Cobrem: login/cadastro/aprovação (com sessão e CSRF de verdade), agenda e choque de horário, tarefas (prazos, subtarefas, chat, quem exclui), clientes e processos (validações, exclusão), financeiro e contratos de honorários (parcelas, êxito, recibo), valor por extenso, biblioteca (modelo .docx preenchido), e-mail de teste, feriados e prazos, histórico, busca e relatórios (inclusive o .xlsx) e tribunais (DJEN e DataJud simulados, prazo a partir da intimação: os testes nunca acessam a internet). Nenhum teste envia e-mail de verdade, mesmo com o Gmail configurado.
 
@@ -275,9 +286,10 @@ src/main/java/br/com/projetoadv/
   tribunal/     Djen e Datajud (clientes das APIs públicas), Tribunais (consulta e agendamento 7h/13h) e API /api/tribunais
   config/       Erro (atalhos de erro 400/403/404/409), UsuarioLogado (injeta o usuário logado nos controllers),
                 GravacaoH2 (proteção contra reversão do H2 e gravação automática no disco),
-                CopiaH2ParaPostgres (cópia única dos dados do computador para a nuvem)
-src/main/resources/db/migration/postgresql/   estrutura para o PostgreSQL da nuvem (V8 = estrutura completa)
-src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações, V5 = links de nova senha, V6 = versões de documento, V7 = prazo da intimação, V8 = contratos de honorários)
+                CopiaParaNuvem (cópia única dos dados e dos arquivos para o banco da nuvem)
+  hospedagem/   BancoDaUrl (lê o DATABASE_URL do Neon) e Saude (/api/saude e "manter acordado" no Render)
+src/main/resources/db/migration/postgresql/   estrutura para o PostgreSQL da nuvem (V8 = estrutura completa, V9 = conteúdo dos arquivos no banco)
+src/main/resources/db/migration/h2/   scripts do Flyway (V1 = estrutura inicial, V2 = feriados, V3 = histórico, V4 = intimações e movimentações, V5 = links de nova senha, V6 = versões de documento, V7 = prazo da intimação, V8 = contratos de honorários, V9 = conteúdo dos arquivos no banco)
 src/main/resources/static/
   login.html, index.html
   assets/css/style.css      visual (paleta #0c0636 · #ececdd · #d9d9db, cartões com efeito de vidro)

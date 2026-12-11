@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /**
  * Copia do H2 para o PostgreSQL (so roda com -Dbanco=postgres).
  * Ensaio com um banco de verdade, sem sair do computador:
- *   .\mvnw.cmd test -Dbanco=postgres -Dtest=CopiaH2ParaPostgresTest -Dcopia.origem=C:/caminho/copia-do-banco
+ *   .\mvnw.cmd test -Dbanco=postgres -Dtest=CopiaParaNuvemTest -Dcopia.origem=C:/caminho/copia-do-banco
  * (caminho do .mv.db sem a extensao; use uma copia, o arquivo e aberto so para leitura).
  */
-class CopiaH2ParaPostgresTest {
+class CopiaParaNuvemTest {
 
     private static final AtomicInteger BANCOS = new AtomicInteger();
 
@@ -92,6 +92,40 @@ class CopiaH2ParaPostgresTest {
         }
     }
 
+    /** De um PostgreSQL para outro (ex.: Neon de Sao Paulo para o Neon ao lado da hospedagem), com arquivos. */
+    @Test
+    void copiaDePostgresParaPostgresEImportaArquivos() throws Exception {
+        assumeTrue(PostgresDeTeste.ativo(), "so com -Dbanco=postgres");
+        String origem = novoBancoPostgres();
+        try (Connection c = DriverManager.getConnection(origem); Statement s = c.createStatement()) {
+            s.execute("insert into usuario (id, ativo, gestor, email, nome, senha_hash, perfil) values (3, true, true, 'b@x.local', 'Bia', 'h', 'ADVOGADO')");
+            s.execute("insert into cliente (id, criado_em, nome, tipo) values (8, now(), 'Cliente Ç', 'PF')");
+            s.execute("insert into anexo (id, cliente_id, enviado_em, tamanho, nome_armazenado, nome_original) values (1, 8, now(), 3, 'abc-123', 'a.pdf')");
+            s.execute("insert into arquivo_conteudo (nome_armazenado, conteudo, tamanho, criado_em) values ('ja-no-banco', '\\x0102'::bytea, 2, now())");
+        }
+        String destino = novoBancoPostgres();
+        Map<String, Long> linhas;
+        try (Connection o = DriverManager.getConnection(origem); Connection d = DriverManager.getConnection(destino)) {
+            linhas = CopiaParaNuvem.copiar(o, d);
+        }
+        assertEquals(1L, linhas.get("cliente"));
+        assertEquals(1L, linhas.get("arquivo_conteudo"));
+
+        // Pasta com o arquivo do anexo e um arquivo sem registro (ignorado)
+        Path pasta = Files.createDirectories(Path.of("target", "copia-teste", "arquivos-" + System.nanoTime()));
+        Files.write(pasta.resolve("abc-123"), new byte[]{7, 8, 9});
+        Files.write(pasta.resolve("sobra"), new byte[]{1});
+        try (Connection d = DriverManager.getConnection(destino); Statement s = d.createStatement()) {
+            Map<String, Integer> resumo = CopiaParaNuvem.importarArquivos(pasta, d);
+            assertEquals(1, resumo.get("levados"));
+            assertEquals(1, resumo.get("sem_registro_ignorados"));
+            assertEquals(0, CopiaParaNuvem.importarArquivos(pasta, d).get("levados")); // repetir nao duplica
+            var r = s.executeQuery("select conteudo from arquivo_conteudo where nome_armazenado = 'abc-123'");
+            assertTrue(r.next());
+            assertArrayEquals(new byte[]{7, 8, 9}, r.getBytes(1));
+        }
+    }
+
     /** Ensaio opcional com uma copia de um banco real (-Dcopia.origem=...). */
     @Test
     void ensaioComUmBancoReal() throws Exception {
@@ -103,7 +137,7 @@ class CopiaH2ParaPostgresTest {
 
     private static Map<String, Long> copiarPara(String urlH2, String urlPg) throws SQLException {
         try (Connection h2 = DriverManager.getConnection(urlH2, "sa", ""); Connection pg = DriverManager.getConnection(urlPg)) {
-            return CopiaH2ParaPostgres.copiar(h2, pg);
+            return CopiaParaNuvem.copiar(h2, pg);
         }
     }
 
