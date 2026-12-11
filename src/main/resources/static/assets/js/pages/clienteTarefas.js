@@ -46,7 +46,7 @@ export function listaTarefas(lista, { mostrarProcesso = false } = {}) {
         <div class="ativ-titulo">${esc(t.titulo)} ${t.prioridade === 'ALTA' && !feita ? '<span class="tag danger">Alta</span>' : ''}
           ${t.modelo ? `<span class="cartao-modelo">${esc(t.modelo)}</span>` : ''}</div>
         <div class="sub">Para <strong>${esc(t.atribuidoANome)}</strong>${t.criadoPorNome ? ' · por ' + esc(t.criadoPorNome) : ''}
-          ${mostrarProcesso && t.processoNumero ? ` · Proc. <a href="#/processos/${t.processoId}">${esc(t.processoNumero)}</a>` : ''}
+          ${mostrarProcesso && t.processoNumero ? ` · <a href="#/processos/${t.processoId}">${esc(t.processoNumero)}</a>` : ''}
           ${extras ? ` · ${extras}` : ''}</div>
       </div>
       <div class="tarefa-lado">

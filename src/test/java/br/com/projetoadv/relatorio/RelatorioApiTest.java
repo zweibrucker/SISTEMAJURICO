@@ -58,7 +58,9 @@ class RelatorioApiTest extends TesteApi {
         como(COLABORADORA, get("/api/relatorios/tarefas" + PERIODO)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tabelas[*].titulo").value(contains("Por pessoa", "Tarefas atrasadas")));
         como(COLABORADORA, get("/api/relatorios/processos" + PERIODO)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.tabelas[0].linhas.length()").value(4)); // uma linha por situacao
+                // Uma linha por situacao do processo judicial; as de servico so aparecem quando existem
+                .andExpect(jsonPath("$.tabelas[0].linhas[*][0]").value(hasItems("Ativo / em andamento", "Suspenso", "Arquivado", "Encerrado")))
+                .andExpect(jsonPath("$.tabelas[1].titulo").value("Por tipo"));
     }
 
     @Test

@@ -169,7 +169,7 @@ public class ContratoController {
         }
         var p = c.getProcesso();
         return new ContratoDto(c.getId(), c.getTipo().name(), c.getDescricao(), p == null ? null : p.getId(),
-                p == null ? null : p.getNumero(), c.getValor(), c.getParcelas(), c.getPrimeiroVencimento(), c.getPercentualExito(),
+                p == null ? null : p.referenciaComTipo(), c.getValor(), c.getParcelas(), c.getPrimeiroVencimento(), c.getPercentualExito(),
                 total, recebido, total.subtract(recebido), atrasado, lista.size(), pagos, exito);
     }
 

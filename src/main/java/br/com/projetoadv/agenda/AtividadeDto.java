@@ -24,7 +24,7 @@ public record AtividadeDto(
                 e.getId(), e.getTitulo(), e.getDescricao(), e.getTipo().name(),
                 e.getInicio(), e.getFim(), e.getLocal(), e.isConcluido(),
                 r == null ? null : r.getId(), r == null ? null : r.getNome(),
-                p == null ? null : p.getId(), p == null ? null : p.getNumero(),
+                p == null ? null : p.getId(), p == null ? null : p.referenciaComTipo(),
                 cliente == null ? null : cliente.getId(), cliente == null ? null : cliente.getNome(),
                 c == null ? null : c.getNome());
     }

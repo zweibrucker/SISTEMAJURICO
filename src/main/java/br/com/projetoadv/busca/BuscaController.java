@@ -31,7 +31,8 @@ public class BuscaController {
     static final int POR_GRUPO = 6;
 
     public record ClienteItem(Long id, String nome, String tipo, String documento) {}
-    public record ProcessoItem(Long id, String numero, String clienteNome, String status) {}
+    /** numero = referencia (numero no judicial, titulo nos servicos). */
+    public record ProcessoItem(Long id, String numero, String clienteNome, String status, String tipo, String tipoRotulo) {}
     public record TarefaItem(Long id, String titulo, String clienteNome, String status) {}
     public record Resultado(List<ClienteItem> clientes, List<ProcessoItem> processos, List<TarefaItem> tarefas) {}
 
@@ -57,12 +58,14 @@ public class BuscaController {
         var ps = processos.findAll().stream()
                 .filter(p -> (numero != null && Documentos.digitos(p.getNumero()) != null && Documentos.digitos(p.getNumero()).contains(numero))
                         || normalizar(p.getNumero()).contains(termo)
+                        || normalizar(p.getTitulo()).contains(termo)
                         || normalizar(p.getParteContraria()).contains(termo)
                         || normalizar(p.getCliente().getNome()).contains(termo))
-                .sorted(Comparator.comparing((Processo p) -> p.getStatus() != Processo.Status.ATIVO)
+                .sorted(Comparator.comparing((Processo p) -> !Processo.EM_ANDAMENTO.contains(p.getStatus()))
                         .thenComparing(Processo::getCriadoEm, Comparator.reverseOrder()))
                 .limit(POR_GRUPO)
-                .map(p -> new ProcessoItem(p.getId(), p.getNumero(), p.getCliente().getNome(), p.getStatus().name()))
+                .map(p -> new ProcessoItem(p.getId(), p.referencia(), p.getCliente().getNome(), p.getStatus().name(),
+                        p.getTipo().name(), p.getTipo().rotulo))
                 .toList();
 
         var ts = tarefas.findAll().stream()

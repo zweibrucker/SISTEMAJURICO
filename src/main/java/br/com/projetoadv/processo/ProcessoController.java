@@ -14,7 +14,6 @@ import br.com.projetoadv.tarefa.TarefaDto;
 import br.com.projetoadv.tarefa.TarefaService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,7 +23,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 
 import static br.com.projetoadv.cliente.Vinculos.texto;
@@ -37,7 +38,9 @@ import static br.com.projetoadv.config.Erro.*;
 public class ProcessoController {
 
     public record ProcessoRequest(
-            @NotBlank(message = "Informe o número do processo") @Size(max = 40) String numero,
+            Processo.Tipo tipo,
+            @Size(max = 40) String numero,
+            @Size(max = 200) String titulo,
             @NotNull(message = "Informe o cliente") Long clienteId,
             Long responsavelId,
             @Size(max = 80) String area,
@@ -84,8 +87,8 @@ public class ProcessoController {
     @Transactional
     public ProcessoDto criar(@Valid @RequestBody ProcessoRequest req) {
         var cliente = vinculos.clienteOpcional(req.clienteId());
-        String numero = numero(req.numero());
-        if (processos.existsByNumero(numero)) throw invalido("Já existe um processo com este número.");
+        String numero = numero(req);
+        if (numero != null && processos.existsByNumero(numero)) throw invalido(jaExiste(req));
         var p = new Processo(numero, cliente, null, null, null);
         aplicar(p, req);
         return ProcessoDto.de(processos.save(p));
@@ -95,8 +98,8 @@ public class ProcessoController {
     @Transactional
     public ProcessoDto atualizar(@PathVariable Long id, @Valid @RequestBody ProcessoRequest req) {
         var p = vinculos.processo(id);
-        String numero = numero(req.numero());
-        if (processos.existsByNumeroAndIdNot(numero, id)) throw invalido("Já existe um processo com este número.");
+        String numero = numero(req);
+        if (numero != null && processos.existsByNumeroAndIdNot(numero, id)) throw invalido(jaExiste(req));
         if (!p.getCliente().getId().equals(req.clienteId())) {
             p.setCliente(vinculos.clienteOpcional(req.clienteId()));
         }
@@ -119,25 +122,57 @@ public class ProcessoController {
         } catch (DataIntegrityViolationException e) {
             throw conflito("Este processo possui registros vinculados "
                     + "(agenda, tarefas, atendimentos, arquivos, cálculos ou financeiro). "
-                    + "Altere o status para Arquivado ou Encerrado em vez de excluir.");
+                    + "Altere o status (Arquivado, Encerrado, Concluído ou Cancelado) em vez de excluir.");
         }
         return ResponseEntity.noContent().build();
     }
 
     private void aplicar(Processo p, ProcessoRequest r) {
+        var tipo = tipo(r);
+        String titulo = texto(r.titulo());
+        if (tipo != Processo.Tipo.JUDICIAL && titulo == null) throw invalido("Informe o título do serviço.");
+        var status = r.status() == null ? Processo.Status.ATIVO : r.status();
+        var permitidos = tipo == Processo.Tipo.JUDICIAL ? STATUS_JUDICIAL : STATUS_SERVICO;
+        if (!permitidos.contains(status)) throw invalido("Status inválido para este tipo.");
+        p.setTipo(tipo);
+        p.setTitulo(titulo);
         p.setResponsavel(vinculos.usuarioOpcional(r.responsavelId(), "Responsável não encontrado."));
         p.setArea(texto(r.area()));
-        p.setVara(texto(r.vara()));
+        // Vara/tribunal no judicial, orgao no administrativo
+        p.setVara(tipo == Processo.Tipo.JUDICIAL || tipo == Processo.Tipo.ADMINISTRATIVO ? texto(r.vara()) : null);
         p.setParteContraria(texto(r.parteContraria()));
-        p.setPosicao(texto(r.posicao()));
-        p.setValorCausa(r.valorCausa());
+        p.setPosicao(tipo == Processo.Tipo.JUDICIAL ? texto(r.posicao()) : null);
+        p.setValorCausa(tipo == Processo.Tipo.JUDICIAL ? r.valorCausa() : null);
         p.setDescricao(texto(r.descricao()));
-        p.setStatus(r.status() == null ? Processo.Status.ATIVO : r.status());
+        p.setStatus(status);
         p.setProximoPrazo(r.proximoPrazo());
         p.setDescricaoPrazo(r.proximoPrazo() == null ? null : texto(r.descricaoPrazo()));
     }
 
-    private static String numero(String n) {
-        return n.trim().replaceAll("\\s+", "");
+    private static final Set<Processo.Status> STATUS_JUDICIAL = EnumSet.of(
+            Processo.Status.ATIVO, Processo.Status.SUSPENSO, Processo.Status.ARQUIVADO, Processo.Status.ENCERRADO);
+    private static final Set<Processo.Status> STATUS_SERVICO = EnumSet.of(
+            Processo.Status.ATIVO, Processo.Status.AGUARDANDO_CLIENTE, Processo.Status.CONCLUIDO, Processo.Status.CANCELADO);
+
+    private static Processo.Tipo tipo(ProcessoRequest r) {
+        return r.tipo() == null ? Processo.Tipo.JUDICIAL : r.tipo();
+    }
+
+    /** Numero CNJ (obrigatorio no judicial), protocolo (opcional no administrativo); os demais nao tem numero. */
+    private static String numero(ProcessoRequest r) {
+        String n = r.numero() == null ? "" : r.numero().trim();
+        return switch (tipo(r)) {
+            case JUDICIAL -> {
+                if (n.isEmpty()) throw invalido("Informe o número do processo.");
+                yield n.replaceAll("\\s+", "");
+            }
+            case ADMINISTRATIVO -> n.isEmpty() ? null : n.replaceAll("\\s+", " ");
+            default -> null;
+        };
+    }
+
+    private static String jaExiste(ProcessoRequest r) {
+        return tipo(r) == Processo.Tipo.JUDICIAL ? "Já existe um processo com este número."
+                : "Já existe um processo com este número de protocolo.";
     }
 }

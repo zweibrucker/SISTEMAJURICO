@@ -159,6 +159,7 @@ svg.ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-wi
 .kpi .rotulo { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .kpi .valor { font-size: 40px; font-weight: 300; letter-spacing: -.03em; line-height: 1; margin-top: 12px; }
 .kpi.urgente .valor { color: var(--danger); font-weight: 400; }
+.kpi-nota { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
 .grid-3-2 { display: grid; grid-template-columns: 3fr 2fr; gap: 24px; }
@@ -678,6 +679,8 @@ li:hover .lt-acoes, li:focus-within .lt-acoes, .lt-acoes.visivel { opacity: 1; }
   border-color: var(--tinta); background: var(--tinta); color: var(--creme) !important;
   box-shadow: 0 8px 20px -8px rgba(12, 6, 54, .6);
 }
+.funcoes-tipo { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.funcoes-tipo .funcao { padding: 10px 10px; font-size: 13px !important; text-align: center; }
 .nota { font-size: 12.5px; color: var(--muted); margin: 0; }
 
 /* ---------- Alertas ---------- */

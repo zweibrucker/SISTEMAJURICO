@@ -43,7 +43,7 @@ async function carregar(el) {
   alvo.innerHTML = `
     <div class="tabela-rolagem">
       <table class="tabela-clientes">
-        <thead><tr><th>Cliente</th><th>CPF / CNPJ</th><th>Contato</th><th>Cidade</th><th class="num">Processos ativos</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>CPF / CNPJ</th><th>Contato</th><th>Cidade</th><th class="num">Em andamento</th></tr></thead>
         <tbody>
           ${lista.map((c) => `
             <tr data-id="${c.id}" tabindex="0">

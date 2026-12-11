@@ -110,7 +110,7 @@ O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de
 - **Ficha do cliente** (`#/clientes/{id}/{aba}`), com as abas:
   - **Visão geral:** todos os dados, números do cliente e próximas atividades da agenda.
   - **Agenda:** atividades do cliente, as próximas e as anteriores, incluindo as vinculadas a processos dele. "Nova atividade" abre a agenda com o cliente já preenchido.
-  - **Processos:** lista e cadastro; o número abre a página do processo.
+  - **Processos e serviços:** lista e cadastro. Ao cadastrar, escolha o tipo: **Processo judicial** (número CNJ, vara, posição, valor da causa), **Análise jurídica**, **Revisão** (contrato ou documento), **Processo administrativo** (INSS, Procon, prefeitura; protocolo e órgão opcionais) ou **Consultoria / extrajudicial**. Os serviços têm título, área, responsável, parte envolvida, prazo de entrega e status próprios (Em andamento, Aguardando cliente, Concluído, Cancelado). O número (ou o título) abre a página.
   - **Atendimentos:** histórico de reuniões, ligações, WhatsApp, e-mails e anotações internas.
   - **Tarefas:** o que precisa ser feito, para quem, com prazo, prioridade e status.
   - **Arquivos:** envio por clique ou arrastando (até 25 MB por arquivo). PDF e imagens abrem no navegador; os demais são baixados. Os arquivos ficam em `./data/arquivos` com nome aleatório.
@@ -120,8 +120,8 @@ O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de
     - **Lançar êxito:** informe o valor obtido no processo; o sistema calcula a porcentagem do contrato e cria o lançamento.
     - **Excluir contrato:** tira as parcelas ainda não pagas; as já recebidas ficam no financeiro.
     - **Recibo:** em um lançamento de entrada já pago, o botão de recibo gera o documento a partir de um modelo da categoria "Recibo" da Biblioteca.
-- **Página do processo** (`#/processos/{id}`): dados, próximo prazo, financeiro, tarefas e atividades da agenda daquele processo. É para ela que o botão "Ver processo" da agenda leva.
-- **Excluir** cliente ou processo é só para gestores, e só é permitido quando não há nada vinculado. Para processos encerrados, use o status Arquivado ou Encerrado.
+- **Página do processo ou serviço** (`#/processos/{id}`): dados, próximo prazo (ou prazo de entrega), financeiro, tarefas e atividades da agenda vinculadas. É para ela que o botão "Abrir" da agenda leva. Tarefas, agenda, financeiro, contratos, arquivos e cálculos podem ser vinculados a um serviço do mesmo jeito que a um processo.
+- **Excluir** cliente ou processo é só para gestores, e só é permitido quando não há nada vinculado. Para processos encerrados, use o status Arquivado ou Encerrado; para serviços, Concluído ou Cancelado.
 
 > **Backup:** além do banco (`./data/escritorio.mv.db`), copie a pasta `./data/arquivos`.
 
@@ -156,7 +156,7 @@ O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de
 ## Alertas
 
 - A página **Alertas** reúne tudo o que vence:
-  - **Processos ativos:** o próximo prazo do processo.
+  - **Processos e serviços em andamento:** o próximo prazo do processo ou o prazo de entrega do serviço (também quando está "Aguardando cliente").
   - **Tarefas em aberto:** o prazo fatal, que é o prazo principal. O prazo final entra quando chega o dia dele, ou quando a tarefa não tem prazo fatal.
   - **Agenda:** prazos, audiências e atividades que já passaram sem ser marcadas como concluídas (até 30 dias para trás).
   - **Financeiro:** lançamentos a receber e a pagar ainda não pagos.
@@ -184,7 +184,7 @@ O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de
   - A opção "Salvar uma cópia nos arquivos do cliente" guarda o documento gerado na aba Arquivos do cliente.
   - Na ficha do cliente, aba Arquivos, o botão **Gerar documento** faz o mesmo sem sair da ficha.
 - **Seus próprios modelos:**
-  - Escreva no Word os campos entre chaves duplas, por exemplo `{{cliente_nome}}`, `{{cliente_qualificacao}}`, `{{processo_numero}}`, `{{advogado_oab}}` e `{{data_extenso}}`.
+  - Escreva no Word os campos entre chaves duplas, por exemplo `{{cliente_nome}}`, `{{cliente_qualificacao}}`, `{{processo_numero}}`, `{{servico_titulo}}`, `{{servico_tipo}}`, `{{advogado_oab}}` e `{{data_extenso}}`.
   - A lista completa está no botão **Campos automáticos**.
   - Um campo que não é automático, como `{{valor_honorarios}}`, vira uma pergunta na hora de gerar.
   - Um campo sem informação sai como "____________________".
@@ -231,7 +231,7 @@ O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de
 - Menu **Relatórios**, com três relatórios e escolha de período (este mês, mês passado, últimos 3 meses, este ano, ano passado ou datas livres):
   - **Financeiro:** recebido, a receber, em atraso, saídas pagas e saldo; tabela por cliente (com total) e lista dos lançamentos do período.
   - **Tarefas:** em aberto e atrasadas (hoje), concluídas no período e % concluídas no prazo (vale o prazo fatal; sem ele, o final); tabela por pessoa e lista das atrasadas.
-  - **Processos:** ativos, suspensos, arquivados/encerrados, novos no período e valor das causas; por situação, por área, por responsável e lista dos ativos.
+  - **Processos e serviços:** ativos/em andamento, suspensos, arquivados/encerrados/concluídos, novos no período e valor das causas; por situação, por tipo, por área, por responsável e lista dos em andamento.
 - **Excel:** arquivo .xlsx gerado pelo próprio sistema (sem biblioteca externa), com uma aba de resumo e uma por tabela; valores e datas saem como número/data (dá para somar e filtrar).
 - **PDF:** o botão **PDF / Imprimir** abre a impressão do navegador já com layout próprio (logo, título, período, fundo branco); escolha "Salvar como PDF".
 
@@ -241,7 +241,7 @@ O sistema pode ficar na internet, com endereço próprio e HTTPS, sem cartão de
   - Menu **Intimações**: lista das não lidas (ou todas), com o texto da publicação, o processo (link, se já cadastrado) e o botão **Abrir no tribunal**.
   - Publicação de um processo cadastrado depois também fica vinculada a ele na próxima consulta.
   - **Criar prazo:** em cada intimação, abre a contagem pronta: informe os dias (atalhos 5, 8, 10, 15 e 30) e o sistema mostra a disponibilização, a publicação (1º dia útil seguinte), o início da contagem (1º dia útil após a publicação) e o vencimento em dias úteis, com os feriados e o recesso do caminho (Lei 11.419/2006, art. 4º). O prazo final interno sugerido é 2 dias úteis antes do vencimento. Ao confirmar, vira uma tarefa de prioridade alta para o responsável (vinculada ao processo, se cadastrado), a intimação é marcada como lida e passa a mostrar "Prazo criado · vence dd/mm". Excluir a tarefa desfaz o vínculo.
-- **Movimentações (DataJud – CNJ):** andamentos de cada processo **ativo**, pelo número CNJ (o tribunal sai do próprio número: 8.26 = TJSP, 5.02 = TRT2, 4.03 = TRF3…).
+- **Movimentações (DataJud – CNJ):** andamentos de cada processo **judicial ativo** (serviços como análise e revisão não são consultados), pelo número CNJ (o tribunal sai do próprio número: 8.26 = TJSP, 5.02 = TRT2, 4.03 = TRF3…).
   - Aparecem no card **Movimentações nos tribunais** da página do processo, com o botão **Consultar agora**.
   - Na primeira consulta de um processo o histórico entra como já lido; depois, só o que é novo vira alerta.
   - Processos em segredo de justiça não estão na base pública do CNJ.

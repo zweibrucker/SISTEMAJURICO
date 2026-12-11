@@ -78,7 +78,7 @@ public class Tribunais {
         try {
             int i = atualizarIntimacoes();
             int m = atualizarMovimentacoes(processos.findAll().stream()
-                    .filter(p -> p.getStatus() == Processo.Status.ATIVO).toList(), true);
+                    .filter(p -> p.isJudicial() && p.getStatus() == Processo.Status.ATIVO).toList(), true);
             return new Resultado(i, m, status());
         } finally {
             atualizando.set(false);
@@ -170,7 +170,7 @@ public class Tribunais {
         for (int i = 0; i < lista.size(); i++) {
             Processo proc = lista.get(i);
             String digitos = Documentos.digitos(proc.getNumero());
-            if (Datajud.tribunal(digitos) == null) continue;
+            if (!proc.isJudicial() || Datajud.tribunal(digitos) == null) continue;
             try {
                 novas += gravarMovimentos(proc, datajud.movimentos(digitos, chave));
             } catch (Datajud.ChaveRecusada e) {
@@ -254,7 +254,7 @@ public class Tribunais {
     }
 
     private Map<String, Processo> processosPorNumero() {
-        return processos.findAll().stream().filter(p -> Documentos.digitos(p.getNumero()) != null)
+        return processos.findAll().stream().filter(p -> p.isJudicial() && Documentos.digitos(p.getNumero()) != null)
                 .collect(Collectors.toMap(p -> Documentos.digitos(p.getNumero()), Function.identity(), (a, b) -> a));
     }
 

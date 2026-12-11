@@ -98,7 +98,7 @@ export async function abrirTarefa(id, { aoMudar } = {}) {
             <dt>Responsável</dt><dd>${pessoa(t.atribuidoANome)}</dd>
             <dt>Envolvidos</dt><dd>${t.participantes.length ? t.participantes.map((p) => pessoa(p.nome)).join('') : '<span class="muted">—</span>'}</dd>
             <dt>Cliente</dt><dd>${t.clienteId ? `<a href="#/clientes/${t.clienteId}/tarefas" data-link>${esc(t.clienteNome)}</a>` : '<span class="muted">—</span>'}</dd>
-            <dt>Processo</dt><dd>${t.processoId ? `<a href="#/processos/${t.processoId}" data-link>${esc(t.processoNumero)}</a>` : '<span class="muted">—</span>'}</dd>
+            <dt>Processo / serviço</dt><dd>${t.processoId ? `<a href="#/processos/${t.processoId}" data-link>${esc(t.processoNumero)}</a>` : '<span class="muted">—</span>'}</dd>
             ${datas.map(([k, v]) => `<dt>${k}</dt><dd>${v || '<span class="muted">—</span>'}</dd>`).join('')}
             <dt>Criada</dt><dd>${fmtData(t.criadaEm.slice(0, 10))}${t.criadoPorNome ? ` por ${esc(t.criadoPorNome)}` : ''}</dd>
             ${t.concluidaEm ? `<dt>Concluída</dt><dd>${fmtData(t.concluidaEm.slice(0, 10))}</dd>` : ''}

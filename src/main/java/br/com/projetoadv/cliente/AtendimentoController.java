@@ -38,7 +38,7 @@ public class AtendimentoController {
             var p = a.getProcesso();
             var u = a.getAutor();
             return new AtendimentoDto(a.getId(), a.getData(), a.getCanal().name(), a.getAssunto(), a.getDescricao(),
-                    p == null ? null : p.getId(), p == null ? null : p.getNumero(),
+                    p == null ? null : p.getId(), p == null ? null : p.referenciaComTipo(),
                     u == null ? null : u.getId(), u == null ? null : u.getNome());
         }
     }

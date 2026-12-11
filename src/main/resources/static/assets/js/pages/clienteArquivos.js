@@ -37,7 +37,7 @@ export async function renderArquivos(painel, ctx) {
             <a class="principal" href="${base}/${a.id}/arquivo" target="_blank" rel="noopener">${esc(a.nome)}</a>
             <div class="sub">${[a.descricao && esc(a.descricao), fmtTamanho(a.tamanho), fmtData(a.enviadoEm.slice(0, 10)),
               a.enviadoPorNome && 'por ' + esc(a.enviadoPorNome),
-              a.processoNumero && `Proc. <a href="#/processos/${a.processoId}">${esc(a.processoNumero)}</a>`].filter(Boolean).join(' · ')}</div>
+              a.processoNumero && `<a href="#/processos/${a.processoId}">${esc(a.processoNumero)}</a>`].filter(Boolean).join(' · ')}</div>
           </div>
           <span class="direita lt-acoes visivel">
             ${a.visualizavel ? `<a class="btn btn-icone" href="${base}/${a.id}/arquivo" target="_blank" rel="noopener" title="Abrir" aria-label="Abrir">${ICONE.abrir}</a>` : ''}

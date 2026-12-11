@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { ICONE } from '../icones.js';
 import { esc, fmtData, fmtMoeda, isoData } from '../util.js';
 
-const TIPOS = { financeiro: 'Financeiro', tarefas: 'Tarefas', processos: 'Processos' };
+const TIPOS = { financeiro: 'Financeiro', tarefas: 'Tarefas', processos: 'Processos e serviços' };
 
 /** Periodos prontos: [rotulo, () => [de, ate]] */
 const PERIODOS = {

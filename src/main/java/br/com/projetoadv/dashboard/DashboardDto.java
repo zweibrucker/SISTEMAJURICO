@@ -17,7 +17,8 @@ public record DashboardDto(
         List<TarefaResumo> tarefas) {
 
     /** alertasUrgentes = alertas vencidos ou de hoje. */
-    public record Totais(long clientes, long processosAtivos, long tarefasAbertas, long alertasUrgentes, long eventosHoje) {}
+    /** processosAtivos = judiciais ativos; servicosAndamento = analises, revisoes etc. em andamento ou aguardando o cliente. */
+    public record Totais(long clientes, long processosAtivos, long servicosAndamento, long tarefasAbertas, long alertasUrgentes, long eventosHoje) {}
 
     public record EventoResumo(Long id, String titulo, String tipo, LocalDateTime inicio, LocalDateTime fim,
                                String local, String responsavel, String cliente, boolean concluido) {}

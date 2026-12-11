@@ -25,7 +25,7 @@ public class ProcessoOpcoesController {
     @Transactional(readOnly = true)
     public List<ProcessoOpcao> opcoes() {
         return processos.findAll().stream()
-                .map(p -> new ProcessoOpcao(p.getId(), p.getNumero(), p.getCliente().getId(), p.getCliente().getNome()))
+                .map(p -> new ProcessoOpcao(p.getId(), p.referenciaComTipo(), p.getCliente().getId(), p.getCliente().getNome()))
                 .sorted(Comparator.comparing(ProcessoOpcao::cliente, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }

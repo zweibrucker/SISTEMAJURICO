@@ -146,12 +146,13 @@ public class TribunalController {
         return Map.of(
                 "movimentacoes", movimentacoes.findByProcessoIdOrderByDataHoraDescIdDesc(p.getId()).stream().map(MovimentacaoDto::de).toList(),
                 "intimacoes", publicacoes.findByProcessoIdOrderByDataDesc(p.getId()).stream().map(IntimacaoDto::de).toList(),
-                "consultavel", Datajud.tribunal(br.com.projetoadv.auth.Documentos.digitos(p.getNumero())) != null);
+                "consultavel", p.isJudicial() && Datajud.tribunal(br.com.projetoadv.auth.Documentos.digitos(p.getNumero())) != null);
     }
 
     @PostMapping("/processos/{id:\\d+}/atualizar")
     public Map<String, Integer> atualizarProcesso(@PathVariable Long id) {
         var p = vinculos.processo(id);
+        if (!p.isJudicial()) throw invalido("Só processos judiciais são consultados no DataJud.");
         if (Datajud.tribunal(br.com.projetoadv.auth.Documentos.digitos(p.getNumero())) == null) {
             throw invalido("O número deste processo não está no padrão CNJ (20 dígitos), então não dá para consultar o DataJud.");
         }

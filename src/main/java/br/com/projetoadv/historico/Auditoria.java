@@ -98,7 +98,7 @@ public class Auditoria implements PostInsertEventListener, PostUpdateEventListen
     static Alvo alvo(Object o) {
         return switch (o) {
             case Cliente c -> new Alvo("CLIENTE", "Cliente " + c.getNome(), c.getId(), null);
-            case Processo p -> new Alvo("PROCESSO", "Processo " + p.getNumero(), id(p.getCliente()), p.getId());
+            case Processo p -> new Alvo("PROCESSO", (p.isJudicial() ? "Processo " : p.getTipo().rotulo + " ") + p.referencia(), id(p.getCliente()), p.getId());
             case Tarefa t -> new Alvo("TAREFA", "Tarefa " + t.getTitulo(), id(t.getCliente()), id(t.getProcesso()));
             case ContratoHonorarios h -> new Alvo("CONTRATO", "Contrato de honorários " + h.getDescricao(), id(h.getCliente()), id(h.getProcesso()));
             case Lancamento l -> new Alvo("LANCAMENTO", "Lançamento " + l.getDescricao(), id(l.getCliente()), id(l.getProcesso()));

@@ -90,7 +90,7 @@ public class ClienteController {
         String termo = normalizar(q);
         String termoDigitos = Documentos.digitos(q);
         Map<Long, Long> ativos = processos.findAll().stream()
-                .filter(p -> p.getStatus() == Processo.Status.ATIVO)
+                .filter(p -> Processo.EM_ANDAMENTO.contains(p.getStatus()))
                 .collect(Collectors.groupingBy(p -> p.getCliente().getId(), Collectors.counting()));
         return clientes.findAll().stream()
                 .filter(c -> termo.isEmpty() || corresponde(c, termo, termoDigitos))
@@ -169,7 +169,7 @@ public class ClienteController {
 
     private ClienteDto dto(Cliente c) {
         var procs = processos.findByClienteIdOrderByCriadoEmDesc(c.getId());
-        long ativos = procs.stream().filter(p -> p.getStatus() == Processo.Status.ATIVO).count();
+        long ativos = procs.stream().filter(p -> Processo.EM_ANDAMENTO.contains(p.getStatus())).count();
         var abertas = eventos.proximasDoCliente(c.getId(), LocalDate.now().atTime(LocalTime.MIN)).stream()
                 .filter(e -> !e.isConcluido()).toList();
         var proximas = abertas.stream().limit(5).map(AtividadeDto::de).toList();

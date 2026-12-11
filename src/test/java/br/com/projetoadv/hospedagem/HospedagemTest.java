@@ -97,6 +97,9 @@ class HospedagemTest extends TesteApi {
         // Na hospedagem (perfil render) sem DATABASE_URL: para com o aviso do que falta
         var semBanco = new org.springframework.core.env.StandardEnvironment();
         semBanco.setActiveProfiles("render");
+        // Sem as variaveis deste computador (aqui pode existir JURA_BANCO_URL de verdade)
+        semBanco.getPropertySources().remove(org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        semBanco.getPropertySources().remove(org.springframework.core.env.StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         var falta = assertThrows(IllegalStateException.class, () -> new BancoDaUrl().postProcessEnvironment(semBanco, null));
         assertTrue(falta.getMessage().contains("DATABASE_URL"), falta.getMessage());
 

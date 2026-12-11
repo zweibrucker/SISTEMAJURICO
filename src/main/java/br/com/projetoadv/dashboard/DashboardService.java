@@ -65,7 +65,8 @@ public class DashboardService {
 
         Totais totais = new Totais(
                 clientes.count(),
-                processos.countByStatus(Processo.Status.ATIVO),
+                processos.countByTipoAndStatusIn(Processo.Tipo.JUDICIAL, List.of(Processo.Status.ATIVO)),
+                processos.countByTipoNotAndStatusIn(Processo.Tipo.JUDICIAL, Processo.EM_ANDAMENTO),
                 tarefas.countByStatusNot(Tarefa.Status.CONCLUIDA),
                 urgentes,
                 agenda.size());

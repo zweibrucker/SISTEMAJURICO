@@ -465,8 +465,8 @@ function detalhe(id) {
     ['Responsável', esc(a.responsavelNome ?? '—')],
     a.clienteNome && ['Cliente', `${esc(a.clienteNome)}
       <button type="button" class="link-acao" data-cliente>Ver cliente${ICONE.seta}</button>`],
-    a.processoNumero && ['Processo', `${esc(a.processoNumero)}
-      <button type="button" class="link-acao" data-processo>Ver processo${ICONE.seta}</button>`],
+    a.processoNumero && ['Processo / serviço', `${esc(a.processoNumero)}
+      <button type="button" class="link-acao" data-processo>Abrir${ICONE.seta}</button>`],
     a.criadoPorNome && ['Criada por', esc(a.criadoPorNome)],
   ].filter(Boolean);
 
@@ -681,12 +681,12 @@ async function formulario({ atividade = null, data = hojeISO(), hora = '09:00', 
   });
 }
 
-/** Linha "Cliente · Proc. numero" (quando houver). */
+/** Linha "Cliente · Proc. numero" ou "Cliente · Análise: titulo" (quando houver). */
 function linhaCliente(a) {
   if (!a.clienteNome && !a.processoNumero) return '';
   const partes = [
     a.clienteNome && `<span class="cliente-chip">${ICONE.pessoa}${esc(a.clienteNome)}</span>`,
-    a.processoNumero && `Proc. ${esc(a.processoNumero)}`,
+    a.processoNumero && esc(a.processoNumero),
   ].filter(Boolean);
   return `<div class="sub">${partes.join(' · ')}</div>`;
 }

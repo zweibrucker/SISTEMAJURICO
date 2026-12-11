@@ -51,10 +51,10 @@ public class AlertaService {
         var lista = new ArrayList<Alerta>();
 
         // Processos ativos com proximo prazo
-        for (Processo p : processos.findByStatusAndProximoPrazoLessThanEqualOrderByProximoPrazoAsc(Processo.Status.ATIVO, limite)) {
+        for (Processo p : processos.findByStatusInAndProximoPrazoLessThanEqualOrderByProximoPrazoAsc(Processo.EM_ANDAMENTO, limite)) {
             lista.add(novo("P" + p.getId(), Tipo.PRAZO_PROCESSO, p.getProximoPrazo(), hoje,
-                    p.getDescricaoPrazo() != null ? p.getDescricaoPrazo() : "Prazo do processo",
-                    "Proc. " + p.getNumero(), "#/processos/" + p.getId(), p.getId(),
+                    p.getDescricaoPrazo() != null ? p.getDescricaoPrazo() : (p.isJudicial() ? "Prazo do processo" : "Prazo de entrega"),
+                    p.referenciaComTipo(), "#/processos/" + p.getId(), p.getId(),
                     ids(p.getResponsavel()), nome(p.getResponsavel()), p.getCliente().getNome()));
         }
 
@@ -64,7 +64,7 @@ public class AlertaService {
             var pessoas = new ArrayList<Long>(ids(t.getAtribuidoA()));
             t.getParticipantes().forEach(u -> { if (!pessoas.contains(u.getId())) pessoas.add(u.getId()); });
             String cliente = t.getCliente() == null ? null : t.getCliente().getNome();
-            String detalhe = t.getProcesso() != null ? "Proc. " + t.getProcesso().getNumero() : (t.getModelo() != null && !t.getModelo().equalsIgnoreCase(t.getTitulo()) ? t.getModelo() : null);
+            String detalhe = t.getProcesso() != null ? t.getProcesso().referenciaComTipo() : (t.getModelo() != null && !t.getModelo().equalsIgnoreCase(t.getTitulo()) ? t.getModelo() : null);
             boolean fatalVencido = t.getPrazoFatal() != null && t.getPrazoFatal().isBefore(hoje);
 
             if (t.getPrazoFatal() != null && !t.getPrazoFatal().isAfter(limite)) {
@@ -93,7 +93,7 @@ public class AlertaService {
             else continue; // reunioes/diligencias futuras ja estao na agenda; nao sao alerta
             var cliente = e.getCliente() != null ? e.getCliente() : (e.getProcesso() == null ? null : e.getProcesso().getCliente());
             String hora = e.getInicio().toLocalTime().toString();
-            String detalhe = (e.getProcesso() != null ? "Proc. " + e.getProcesso().getNumero() + " · " : "") + "às " + hora
+            String detalhe = (e.getProcesso() != null ? e.getProcesso().referenciaComTipo() + " · " : "") + "às " + hora
                     + (e.getLocal() != null ? " · " + e.getLocal() : "");
             lista.add(novo("E" + e.getId(), tipo, dia, hoje, e.getTitulo(), detalhe, "#/agenda", e.getId(),
                     ids(e.getResponsavel()), nome(e.getResponsavel()), cliente == null ? null : cliente.getNome()));
@@ -127,7 +127,7 @@ public class AlertaService {
             var ultima = movs.stream().max(Comparator.comparing(Movimentacao::getDataHora)).orElseThrow();
             String titulo = movs.size() == 1 ? ultima.getNome() : movs.size() + " movimentações novas";
             lista.add(novidade("M" + proc.getId(), Tipo.MOVIMENTACAO, ultima.getDataHora().toLocalDate(), hoje, titulo,
-                    "Proc. " + proc.getNumero(), "#/processos/" + proc.getId(), proc.getId(),
+                    proc.referenciaComTipo(), "#/processos/" + proc.getId(), proc.getId(),
                     ids(proc.getResponsavel()), nome(proc.getResponsavel()), proc.getCliente().getNome()));
         });
 

@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static br.com.projetoadv.relatorio.Relatorio.*;
@@ -98,7 +99,7 @@ public class RelatorioService {
                 List.of(data("Vencimento"), data("Pago em"), texto("Cliente"), texto("Processo"), texto("Tipo"),
                         texto("Categoria"), texto("Descrição"), moeda("Valor"), texto("Situação")),
                 doPeriodo.stream().map(l -> Arrays.<Object>asList(l.getVencimento(), l.getPagoEm(), l.getCliente().getNome(),
-                        l.getProcesso() == null ? "" : l.getProcesso().getNumero(),
+                        l.getProcesso() == null ? "" : l.getProcesso().referencia(),
                         l.getTipo() == Lancamento.Tipo.ENTRADA ? "Entrada" : "Saída", rotulo(l.getCategoria()),
                         l.getDescricao(), l.getValor(), rotuloSituacao(l.getSituacao()))).toList(),
                 null, doPeriodo.stream().map(l -> "#/clientes/" + l.getCliente().getId() + "/financeiro").toList());
@@ -177,47 +178,61 @@ public class RelatorioService {
                 List.of(porPessoa, listaAtrasadas));
     }
 
-    // ---------- Processos ----------
+    // ---------- Processos e servicos ----------
 
     public Relatorio processos(LocalDate de, LocalDate ate) {
         var todos = processos.findAll();
-        var ativos = todos.stream().filter(p -> p.getStatus() == Processo.Status.ATIVO)
+        Predicate<Processo> andamento = p -> Processo.EM_ANDAMENTO.contains(p.getStatus());
+        var ativos = todos.stream().filter(andamento)
                 .sorted(Comparator.comparing((Processo p) -> p.getProximoPrazo() == null).thenComparing(Processo::getProximoPrazo, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         long novos = todos.stream().filter(p -> entre(p.getCriadoEm().toLocalDate(), de, ate)).count();
         Function<List<Processo>, BigDecimal> valor = l -> l.stream().map(Processo::getValorCausa).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        // Situacoes de servico (aguardando cliente, concluido, cancelado) so aparecem se houver alguma
         var porStatus = Arrays.stream(Processo.Status.values()).map(s -> {
             var l = todos.stream().filter(p -> p.getStatus() == s).toList();
-            return List.<Object>of(rotulo(s), (long) l.size(), valor.apply(l));
-        }).toList();
+            if (l.isEmpty() && !STATUS_SEMPRE.contains(s)) return null;
+            return List.<Object>of(s == Processo.Status.ATIVO ? "Ativo / em andamento" : rotulo(s), (long) l.size(), valor.apply(l));
+        }).filter(Objects::nonNull).toList();
+
+        var porTipo = Arrays.stream(Processo.Tipo.values()).map(t -> {
+            var l = todos.stream().filter(p -> p.getTipo() == t).toList();
+            if (l.isEmpty() && t != Processo.Tipo.JUDICIAL) return null;
+            return List.<Object>of(t.rotulo, l.stream().filter(andamento).count(), (long) l.size());
+        }).filter(Objects::nonNull).toList();
 
         Function<Processo, String> area = p -> p.getArea() == null || p.getArea().isBlank() ? "Sem área" : p.getArea();
         var porArea = todos.stream().collect(Collectors.groupingBy(area, () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER), Collectors.toList()))
                 .entrySet().stream().map(e -> List.<Object>of(e.getKey(),
-                        e.getValue().stream().filter(p -> p.getStatus() == Processo.Status.ATIVO).count(), (long) e.getValue().size()))
+                        e.getValue().stream().filter(andamento).count(), (long) e.getValue().size()))
                 .toList();
 
         var porResponsavel = ativos.stream().collect(Collectors.groupingBy(p -> nome(p.getResponsavel()), () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER), Collectors.counting()))
                 .entrySet().stream().map(e -> List.<Object>of(e.getKey(), e.getValue())).toList();
 
-        var lista = new Tabela("Processos ativos",
-                List.of(texto("Número"), texto("Cliente"), texto("Área"), texto("Responsável"), data("Próximo prazo"), moeda("Valor da causa")),
-                ativos.stream().map(p -> Arrays.<Object>asList(p.getNumero(), p.getCliente().getNome(), area.apply(p),
+        var lista = new Tabela("Em andamento",
+                List.of(texto("Número / título"), texto("Tipo"), texto("Cliente"), texto("Área"), texto("Responsável"), data("Próximo prazo"), moeda("Valor da causa")),
+                ativos.stream().map(p -> Arrays.<Object>asList(p.referencia(), p.getTipo().rotulo, p.getCliente().getNome(), area.apply(p),
                         nome(p.getResponsavel()), p.getProximoPrazo(), p.getValorCausa())).toList(),
                 null, ativos.stream().map(p -> "#/processos/" + p.getId()).toList());
 
-        return new Relatorio("Relatório de processos", periodo(de, ate), List.of(
-                new Indicador("Ativos", (long) ativos.size(), "NUMERO", ""),
+        return new Relatorio("Relatório de processos e serviços", periodo(de, ate), List.of(
+                new Indicador("Ativos / em andamento", (long) ativos.size(), "NUMERO", ""),
                 new Indicador("Suspensos", todos.stream().filter(p -> p.getStatus() == Processo.Status.SUSPENSO).count(), "NUMERO", ""),
-                new Indicador("Arquivados ou encerrados", todos.stream().filter(p -> p.getStatus() == Processo.Status.ARQUIVADO || p.getStatus() == Processo.Status.ENCERRADO).count(), "NUMERO", ""),
+                new Indicador("Arquivados, encerrados ou concluídos", todos.stream().filter(p -> p.getStatus() == Processo.Status.ARQUIVADO
+                        || p.getStatus() == Processo.Status.ENCERRADO || p.getStatus() == Processo.Status.CONCLUIDO).count(), "NUMERO", ""),
                 new Indicador("Novos no período", novos, "NUMERO", ""),
                 new Indicador("Valor das causas ativas", valor.apply(ativos), "MOEDA", "")),
                 List.of(
-                        new Tabela("Por situação", List.of(texto("Situação"), numero("Processos"), moeda("Valor das causas")), porStatus,
+                        new Tabela("Por situação", List.of(texto("Situação"), numero("Quantidade"), moeda("Valor das causas")), porStatus,
                                 List.of("Total", (long) todos.size(), valor.apply(todos)), null),
-                        new Tabela("Por área", List.of(texto("Área"), numero("Ativos"), numero("Total")), porArea, null, null),
-                        new Tabela("Ativos por responsável", List.of(texto("Responsável"), numero("Processos ativos")), porResponsavel, null, null),
+                        new Tabela("Por tipo", List.of(texto("Tipo"), numero("Em andamento"), numero("Total")), porTipo, null, null),
+                        new Tabela("Por área", List.of(texto("Área"), numero("Em andamento"), numero("Total")), porArea, null, null),
+                        new Tabela("Em andamento por responsável", List.of(texto("Responsável"), numero("Quantidade")), porResponsavel, null, null),
                         lista));
     }
+
+    private static final Set<Processo.Status> STATUS_SEMPRE = EnumSet.of(
+            Processo.Status.ATIVO, Processo.Status.SUSPENSO, Processo.Status.ARQUIVADO, Processo.Status.ENCERRADO);
 }

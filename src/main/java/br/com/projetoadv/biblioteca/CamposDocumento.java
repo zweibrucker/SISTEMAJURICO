@@ -44,6 +44,8 @@ public final class CamposDocumento {
             new Campo("processo_area", "Área", "Processo"),
             new Campo("processo_parte_contraria", "Parte contrária", "Processo"),
             new Campo("processo_valor_causa", "Valor da causa (R$)", "Processo"),
+            new Campo("servico_titulo", "Título do serviço (ou número, no processo judicial)", "Processo"),
+            new Campo("servico_tipo", "Tipo (ex.: Análise jurídica, Revisão)", "Processo"),
             new Campo("advogado_nome", "Nome de quem está gerando o documento", "Advogado"),
             new Campo("advogado_oab", "OAB (ex.: OAB/SP nº 123.456)", "Advogado"),
             new Campo("advogado_email", "E-mail", "Advogado"),
@@ -103,6 +105,8 @@ public final class CamposDocumento {
 
         if (p != null) {
             put(v, "processo_numero", p.getNumero());
+            put(v, "servico_tipo", p.getTipo().rotulo);
+            put(v, "servico_titulo", p.referencia());
             put(v, "processo_vara", p.getVara());
             put(v, "processo_area", p.getArea());
             put(v, "processo_parte_contraria", p.getParteContraria());

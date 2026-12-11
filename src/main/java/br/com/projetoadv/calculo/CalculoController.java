@@ -59,7 +59,7 @@ public class CalculoController {
         static CalculoDto de(Calculo c) {
             var p = c.getProcesso();
             var u = c.getCriadoPor();
-            return new CalculoDto(c.getId(), c.getTitulo(), p == null ? null : p.getId(), p == null ? null : p.getNumero(),
+            return new CalculoDto(c.getId(), c.getTitulo(), p == null ? null : p.getId(), p == null ? null : p.referenciaComTipo(),
                     c.getValorBase(), c.getDataBase(), c.getDataFinal(),
                     c.getCorrecaoPercentual(), c.getJurosMensal(), c.getTipoJuros() == null ? null : c.getTipoJuros().name(),
                     c.getMultaPercentual(), c.getHonorariosPercentual(),

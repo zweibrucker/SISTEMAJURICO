@@ -1,10 +1,10 @@
-// Ficha do cliente: cabecalho + abas (visao geral, processos, atendimentos, tarefas, arquivos, calculos, financeiro).
+// Ficha do cliente: cabecalho + abas (visao geral, processos e servicos, atendimentos, tarefas, arquivos, calculos, financeiro).
 // A aba fica na URL: #/clientes/5/financeiro
 import { api } from '../api.js';
 import { ICONE } from '../icones.js';
 import {
   esc, nome, iniciais, mascaraDoc, mascaraTelefone, mascaraCep, fmtData, fmtHora,
-  rotuloDia, tagPrazo, diasAte, isoData,
+  rotuloDia, tagPrazo, diasAte, isoData, TIPOS_SERVICO, rotuloStatus, emAndamento,
 } from '../util.js';
 import { usuarioAtual } from '../app.js';
 import { abrirModal, aoEnviar, aviso, excluir } from '../modal.js';
@@ -19,7 +19,7 @@ import { listaHistorico } from '../historico.js';
 const ABAS = [
   { id: 'visao', rotulo: 'Visão geral' },
   { id: 'agenda', rotulo: 'Agenda', conta: (c) => c.atividadesFuturas },
-  { id: 'processos', rotulo: 'Processos', conta: (c) => c.processosTotal },
+  { id: 'processos', rotulo: 'Processos e serviços', conta: (c) => c.processosTotal },
   { id: 'atendimentos', rotulo: 'Atendimentos', conta: (c) => c.atendimentos },
   { id: 'tarefas', rotulo: 'Tarefas', conta: (c) => c.tarefasAbertas },
   { id: 'arquivos', rotulo: 'Arquivos', conta: (c) => c.anexos },
@@ -102,7 +102,7 @@ function desenharTopo() {
       <div class="ficha-tags">
         <span class="tag">${nome(c.tipo)}</span>
         ${c.incompleto ? '<span class="tag warn">Cadastro incompleto</span>' : ''}
-        ${c.processosAtivos ? `<span class="tag accent">${c.processosAtivos} processo${c.processosAtivos > 1 ? 's' : ''} ativo${c.processosAtivos > 1 ? 's' : ''}</span>` : ''}
+        ${c.processosAtivos ? `<span class="tag accent">${c.processosAtivos} em andamento</span>` : ''}
       </div>
       <h2>${esc(c.nome)}</h2>
       ${c.nomeFantasia ? `<div class="muted">${esc(c.nomeFantasia)}</div>` : ''}
@@ -186,7 +186,7 @@ function renderVisao(painel) {
       </section>
       <div class="coluna">
         <section class="card mini-kpis">
-          ${[['Processos ativos', c.processosAtivos, 'processos'], ['Tarefas abertas', c.tarefasAbertas, 'tarefas'],
+          ${[['Em andamento', c.processosAtivos, 'processos'], ['Tarefas abertas', c.tarefasAbertas, 'tarefas'],
              ['Atendimentos', c.atendimentos, 'atendimentos'], ['Arquivos', c.anexos, 'arquivos']]
             .map(([r, n, aba]) => `<a class="mini-kpi" href="#/clientes/${c.id}/${aba}"><span class="resumo-valor">${n}</span><span class="resumo-rotulo">${r}</span></a>`).join('')}
         </section>
@@ -195,7 +195,7 @@ function renderVisao(painel) {
           ${c.proximasAtividades.length ? `<ul class="lista">${c.proximasAtividades.map((a) => `
             <li><span class="hora">${fmtHora(a.inicio)}</span>
               <div><div class="principal">${esc(a.titulo)}</div>
-              <div class="sub">${rotuloDia(a.inicio)} · <span class="ponto tipo-${a.tipo}"></span>${nome(a.tipo)}${a.processoNumero ? ' · Proc. ' + esc(a.processoNumero) : ''}</div></div>
+              <div class="sub">${rotuloDia(a.inicio)} · <span class="ponto tipo-${a.tipo}"></span>${nome(a.tipo)}${a.processoNumero ? ' · ' + esc(a.processoNumero) : ''}</div></div>
             </li>`).join('')}</ul>` : '<p class="vazio">Nenhuma atividade agendada para este cliente.</p>'}
         </section>
       </div>
@@ -218,7 +218,7 @@ async function renderAgendaCliente(painel) {
       <div class="ativ-hora">${fmtData(a.inicio.slice(0, 10)).slice(0, 5)}<small>${fmtHora(a.inicio)}</small></div>
       <div class="ativ-corpo">
         <div class="ativ-titulo">${esc(a.titulo)}</div>
-        <div class="sub"><span class="ponto tipo-${a.tipo}"></span>${nome(a.tipo)} · ${rotuloDia(a.inicio)}${a.responsavelNome ? ' · ' + esc(a.responsavelNome) : ''}${a.local ? ' · ' + esc(a.local) : ''}${a.processoNumero ? ` · Proc. <a href="#/processos/${a.processoId}">${esc(a.processoNumero)}</a>` : ''}</div>
+        <div class="sub"><span class="ponto tipo-${a.tipo}"></span>${nome(a.tipo)} · ${rotuloDia(a.inicio)}${a.responsavelNome ? ' · ' + esc(a.responsavelNome) : ''}${a.local ? ' · ' + esc(a.local) : ''}${a.processoNumero ? ` · <a href="#/processos/${a.processoId}">${esc(a.processoNumero)}</a>` : ''}</div>
         ${a.descricao ? `<p class="resumo-desc">${esc(a.descricao)}</p>` : ''}
       </div>
       <a class="btn btn-peq" href="#/agenda" data-ir="${a.inicio.slice(0, 10)}">Ver na agenda</a>
@@ -257,27 +257,33 @@ function idade(iso) {
   return h.getFullYear() - n.getFullYear() - (h < new Date(h.getFullYear(), n.getMonth(), n.getDate()) ? 1 : 0);
 }
 
-// ---------- Processos ----------
+// ---------- Processos e servicos ----------
 function renderProcessos(painel) {
   const lista = ctx.processos;
+  const judiciais = lista.filter((p) => p.tipo === 'JUDICIAL').length;
+  const servicos = lista.length - judiciais;
+  const contagem = [
+    judiciais ? `${judiciais} processo${judiciais > 1 ? 's' : ''} judicia${judiciais > 1 ? 'is' : 'l'}` : '',
+    servicos ? `${servicos} serviço${servicos > 1 ? 's' : ''}` : '',
+  ].filter(Boolean).join(' · ');
   painel.innerHTML = `
     <div class="aba-barra">
-      <p class="muted">${lista.length ? `${lista.length} processo${lista.length > 1 ? 's' : ''} vinculado${lista.length > 1 ? 's' : ''}` : ''}</p>
-      <button class="btn btn-primario" data-novo>${ICONE.mais}Novo processo</button>
+      <p class="muted">${contagem || 'Processos judiciais, análises, revisões, processos administrativos e consultorias.'}</p>
+      <button class="btn btn-primario" data-novo>${ICONE.mais}Novo processo ou serviço</button>
     </div>
     <section class="card">
       ${lista.length ? `<div class="tabela-rolagem"><table class="tabela-clicavel">
-        <thead><tr><th>Número</th><th>Área · posição</th><th>Parte contrária</th><th>Responsável</th><th>Status</th><th>Próximo prazo</th></tr></thead>
+        <thead><tr><th>Número / título</th><th>Tipo · área</th><th>Parte contrária</th><th>Responsável</th><th>Status</th><th>Próximo prazo</th></tr></thead>
         <tbody>${lista.map((p) => `
           <tr data-id="${p.id}" tabindex="0">
-            <td class="nowrap"><a class="cliente-link" href="#/processos/${p.id}">${esc(p.numero)}</a></td>
-            <td>${esc(p.area ?? '—')}${p.posicao ? `<span class="sub">${esc(p.posicao)}</span>` : ''}</td>
+            <td><a class="cliente-link ${p.tipo === 'JUDICIAL' ? 'nowrap' : ''}" href="#/processos/${p.id}">${esc(p.referencia)}</a>${p.tipo === 'ADMINISTRATIVO' && p.numero ? `<span class="sub">Protocolo ${esc(p.numero)}</span>` : ''}${p.tipo === 'JUDICIAL' && p.titulo ? `<span class="sub">${esc(p.titulo)}</span>` : ''}</td>
+            <td><span class="tag">${esc(TIPOS_SERVICO[p.tipo] ?? p.tipo)}</span>${p.area || p.posicao ? `<span class="sub">${esc([p.area, p.posicao].filter(Boolean).join(' · '))}</span>` : ''}</td>
             <td>${esc(p.parteContraria ?? '—')}</td>
             <td>${esc(p.responsavelNome ?? '—')}</td>
-            <td>${tagStatus(p.status)}</td>
-            <td>${p.proximoPrazo && p.status === 'ATIVO' ? `${fmtData(p.proximoPrazo)} ${tagPrazo(diasAte(p.proximoPrazo))}${p.descricaoPrazo ? `<span class="sub">${esc(p.descricaoPrazo)}</span>` : ''}` : '<span class="muted">—</span>'}</td>
+            <td>${tagStatus(p.status, p.tipo)}</td>
+            <td>${p.proximoPrazo && emAndamento(p.status) ? `${fmtData(p.proximoPrazo)} ${tagPrazo(diasAte(p.proximoPrazo))}${p.descricaoPrazo ? `<span class="sub">${esc(p.descricaoPrazo)}</span>` : ''}` : '<span class="muted">—</span>'}</td>
           </tr>`).join('')}</tbody></table></div>`
-        : '<p class="vazio">Nenhum processo cadastrado para este cliente.</p>'}
+        : '<p class="vazio">Nenhum processo ou serviço cadastrado para este cliente.</p>'}
     </section>`;
 
   painel.querySelector('[data-novo]').addEventListener('click', () => formularioProcesso({
@@ -291,15 +297,17 @@ function renderProcessos(painel) {
   });
 }
 
-export function tagStatus(status) {
-  const cls = { ATIVO: 'ok', SUSPENSO: 'warn', ARQUIVADO: '', ENCERRADO: '' }[status] ?? '';
-  return `<span class="tag ${cls}">${nome(status)}</span>`;
+export function tagStatus(status, tipo) {
+  const cls = { ATIVO: 'ok', SUSPENSO: 'warn', AGUARDANDO_CLIENTE: 'warn', CONCLUIDO: 'ok' }[status] ?? '';
+  return `<span class="tag ${cls}">${rotuloStatus(status, tipo)}</span>`;
 }
 
-/** <option>s com os processos do cliente (para formularios das abas). */
+/** <option>s com os processos e servicos do cliente (para formularios das abas). */
 export function opcoesProcessos(selecionado) {
-  return `<option value="">Nenhum (geral do cliente)</option>` + ctx.processos.map((p) =>
-    `<option value="${p.id}" ${p.id === selecionado ? 'selected' : ''}>${esc(p.numero)}${p.area ? ' · ' + esc(p.area) : ''}</option>`).join('');
+  return `<option value="">Nenhum (geral do cliente)</option>` + ctx.processos.map((p) => {
+    const rotulo = p.tipo === 'JUDICIAL' ? `${p.referencia}${p.area ? ' · ' + p.area : ''}` : `${TIPOS_SERVICO[p.tipo] ?? p.tipo}: ${p.referencia}`;
+    return `<option value="${p.id}" ${p.id === selecionado ? 'selected' : ''}>${esc(rotulo)}</option>`;
+  }).join('');
 }
 
 // ---------- Atendimentos ----------
@@ -324,7 +332,7 @@ async function renderAtendimentos(painel) {
               </span>
             </div>
             ${a.descricao ? `<p class="lt-texto">${esc(a.descricao)}</p>` : ''}
-            <div class="sub">${a.autorNome ? 'Registrado por ' + esc(a.autorNome) : ''}${a.processoNumero ? ` · Proc. <a href="#/processos/${a.processoId}">${esc(a.processoNumero)}</a>` : ''}</div>
+            <div class="sub">${a.autorNome ? 'Registrado por ' + esc(a.autorNome) : ''}${a.processoNumero ? ` · <a href="#/processos/${a.processoId}">${esc(a.processoNumero)}</a>` : ''}</div>
           </div>
         </li>`).join('')}</ol>`
         : '<p class="vazio">Nenhum atendimento registrado.</p>'}

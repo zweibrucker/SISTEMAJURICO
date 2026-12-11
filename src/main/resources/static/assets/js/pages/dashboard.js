@@ -10,7 +10,8 @@ export async function renderDashboard(el) {
   el.innerHTML = `
     <section class="kpis">
       ${kpi('Clientes', d.totais.clientes, '#/clientes')}
-      ${kpi('Processos ativos', d.totais.processosAtivos, '#/clientes')}
+      ${kpi('Processos ativos', d.totais.processosAtivos, '#/clientes', false,
+        d.totais.servicosAndamento ? `+ ${d.totais.servicosAndamento} serviço${d.totais.servicosAndamento > 1 ? 's' : ''} em andamento` : '')}
       ${kpi('Tarefas em aberto', d.totais.tarefasAbertas, '#/tarefas')}
       ${kpi('Alertas vencidos ou de hoje', d.totais.alertasUrgentes, '#/alertas', d.totais.alertasUrgentes > 0)}
     </section>
@@ -49,10 +50,10 @@ export async function renderDashboard(el) {
   }));
 }
 
-function kpi(rotulo, valor, link, urgente = false) {
+function kpi(rotulo, valor, link, urgente = false, nota = '') {
   return `<a class="kpi ${urgente ? 'urgente' : ''}" href="${link}">
     <div class="rotulo">${esc(rotulo)}</div>
-    <div class="valor">${valor}</div>
+    <div class="valor">${valor}</div>${nota ? `<div class="kpi-nota">${esc(nota)}</div>` : ''}
   </a>`;
 }
 

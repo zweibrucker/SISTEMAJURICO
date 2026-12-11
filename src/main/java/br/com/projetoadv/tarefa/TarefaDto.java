@@ -34,7 +34,7 @@ public record TarefaDto(
                 a.getId(), a.getNome(), c == null ? null : c.getId(), c == null ? null : c.getNome(),
                 t.getParticipantes().stream().map(u -> new Pessoa(u.getId(), u.getNome()))
                         .sorted((x, y) -> x.nome().compareToIgnoreCase(y.nome())).toList(),
-                p == null ? null : p.getId(), p == null ? null : p.getNumero(),
+                p == null ? null : p.getId(), p == null ? null : p.referenciaComTipo(),
                 cli == null ? null : cli.getId(), cli == null ? null : cli.getNome(),
                 t.getCriadaEm(), t.getConcluidaEm(),
                 n.subtarefas(), n.subtarefasFeitas(), n.comentarios(), n.anexos());

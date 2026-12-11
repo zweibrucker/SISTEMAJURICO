@@ -31,7 +31,7 @@ public class AnexoController {
             var p = a.getProcesso();
             var u = a.getEnviadoPor();
             return new AnexoDto(a.getId(), a.getNomeOriginal(), a.getTipoConteudo(), a.getTamanho(), a.getDescricao(),
-                    p == null ? null : p.getId(), p == null ? null : p.getNumero(),
+                    p == null ? null : p.getId(), p == null ? null : p.referenciaComTipo(),
                     u == null ? null : u.getNome(), a.getEnviadoEm(), Armazenamento.visualizavel(a.getTipoConteudo()));
         }
     }

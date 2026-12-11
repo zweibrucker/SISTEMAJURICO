@@ -17,7 +17,7 @@ public record LancamentoDto(
         return new LancamentoDto(
                 l.getId(), l.getTipo().name(), l.getCategoria().name(), l.getDescricao(), l.getValor(),
                 l.getVencimento(), l.getPagoEm(), l.getConta(), l.getSituacao(),
-                p == null ? null : p.getId(), p == null ? null : p.getNumero(),
+                p == null ? null : p.getId(), p == null ? null : p.referenciaComTipo(),
                 u == null ? null : u.getNome(), l.getContrato() == null ? null : l.getContrato().getId());
     }
 }

@@ -56,7 +56,7 @@ export async function renderFinanceiro(painel, ctx) {
             <tr>
               <td class="nowrap">${fmtData(l.vencimento)}</td>
               <td><strong>${esc(l.descricao)}</strong>
-                <span class="sub">${nome(l.tipo)} · ${nome(l.categoria)}${l.processoNumero ? ` · Proc. <a href="#/processos/${l.processoId}">${esc(l.processoNumero)}</a>` : ''}${l.conta ? ' · ' + esc(l.conta) : ''}</span></td>
+                <span class="sub">${nome(l.tipo)} · ${nome(l.categoria)}${l.processoNumero ? ` · <a href="#/processos/${l.processoId}">${esc(l.processoNumero)}</a>` : ''}${l.conta ? ' · ' + esc(l.conta) : ''}</span></td>
               <td class="num nowrap valor-${l.tipo}">${l.tipo === 'SAIDA' ? '−' : '+'} ${fmtMoeda(l.valor)}</td>
               <td>${tagSituacao(l)}</td>
               <td class="nowrap direita-celula">
@@ -195,7 +195,7 @@ function itemContrato(c) {
     <div class="contrato-cabeca">
       <div>
         <div class="principal">${esc(c.descricao)} <span class="tag">${TIPOS_CONTRATO[c.tipo]}</span></div>
-        <div class="sub">${resumoContrato(c)}${c.processoNumero ? ` · Proc. <a href="#/processos/${c.processoId}">${esc(c.processoNumero)}</a>` : ''}</div>
+        <div class="sub">${resumoContrato(c)}${c.processoNumero ? ` · <a href="#/processos/${c.processoId}">${esc(c.processoNumero)}</a>` : ''}</div>
       </div>
       <div class="barra-acoes">
         ${c.percentualExito ? `<button class="btn btn-peq" data-exito="${c.id}">Lançar êxito</button>` : ''}

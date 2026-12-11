@@ -159,6 +159,7 @@ const NOMES = {
   PF: 'Pessoa física', PJ: 'Pessoa jurídica',
   // Processos
   ATIVO: 'Ativo', SUSPENSO: 'Suspenso', ARQUIVADO: 'Arquivado', ENCERRADO: 'Encerrado',
+  AGUARDANDO_CLIENTE: 'Aguardando cliente', CONCLUIDO: 'Concluído', CANCELADO: 'Cancelado',
   // Atendimentos
   PRESENCIAL: 'Presencial', TELEFONE: 'Telefone', WHATSAPP: 'WhatsApp', EMAIL: 'E-mail', VIDEO: 'Videochamada', ANOTACAO: 'Anotação interna',
   // Financeiro
@@ -170,3 +171,19 @@ const NOMES = {
   SIMPLES: 'Simples', COMPOSTO: 'Compostos',
 };
 export const nome = (codigo) => NOMES[codigo] ?? codigo;
+
+// ---------- Processos e servicos ----------
+/** Tipos de processo/servico do cliente (mesmos nomes do backend, Processo.Tipo). */
+export const TIPOS_SERVICO = {
+  JUDICIAL: 'Processo judicial',
+  ANALISE: 'Análise jurídica',
+  REVISAO: 'Revisão',
+  ADMINISTRATIVO: 'Processo administrativo',
+  CONSULTORIA: 'Consultoria / extrajudicial',
+};
+export const STATUS_JUDICIAL = ['ATIVO', 'SUSPENSO', 'ARQUIVADO', 'ENCERRADO'];
+export const STATUS_SERVICO = ['ATIVO', 'AGUARDANDO_CLIENTE', 'CONCLUIDO', 'CANCELADO'];
+/** Situacoes que ainda pedem trabalho (prazo fica destacado). */
+export const emAndamento = (status) => status === 'ATIVO' || status === 'AGUARDANDO_CLIENTE';
+/** "Ativo" no processo judicial, "Em andamento" nos servicos. */
+export const rotuloStatus = (status, tipo) => (status === 'ATIVO' && tipo && tipo !== 'JUDICIAL' ? 'Em andamento' : nome(status));

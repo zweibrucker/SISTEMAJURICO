@@ -2,7 +2,7 @@
 // Setas sobem/descem, Enter abre, Esc fecha.
 import { api } from './api.js';
 import { ICONE } from './icones.js';
-import { esc, nome, mascaraDoc } from './util.js';
+import { esc, nome, mascaraDoc, rotuloStatus } from './util.js';
 import { abrirModal } from './modal.js';
 import { abrirTarefa } from './tarefaDetalhe.js';
 
@@ -81,10 +81,10 @@ function desenhar(r) {
         <span class="paleta-principal">${esc(c.nome)}</span>
         <span class="paleta-sub">${c.documento ? esc(mascaraDoc(c.documento, c.tipo)) : (c.tipo === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física')}</span>
       </button>`)
-    + grupo('Processos', r.processos, (p) => `
+    + grupo('Processos e serviços', r.processos, (p) => `
       <button type="button" class="paleta-item" data-href="#/processos/${p.id}">
         <span class="paleta-principal">${esc(p.numero)}</span>
-        <span class="paleta-sub">${esc(p.clienteNome)} · ${nome(p.status)}</span>
+        <span class="paleta-sub">${p.tipo && p.tipo !== 'JUDICIAL' ? esc(p.tipoRotulo) + ' · ' : ''}${esc(p.clienteNome)} · ${rotuloStatus(p.status, p.tipo)}</span>
       </button>`)
     + grupo('Tarefas', r.tarefas, (t) => `
       <button type="button" class="paleta-item" data-tarefa="${t.id}">
