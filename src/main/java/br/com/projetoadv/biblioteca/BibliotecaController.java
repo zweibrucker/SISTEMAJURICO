@@ -41,13 +41,14 @@ public class BibliotecaController {
 
     public record DocumentoDto(Long id, String nome, Documento.Categoria categoria, String descricao, String nomeOriginal,
                                long tamanho, boolean docx, boolean visualizavel, String enviadoPorNome,
-                               LocalDateTime atualizadoEm, boolean podeExcluir) {
+                               LocalDateTime atualizadoEm, boolean podeExcluir, int versao, LocalDateTime versaoAnteriorEm) {
         static DocumentoDto de(Documento d, Usuario eu) {
             var autor = d.getEnviadoPor();
             boolean dono = autor != null && autor.getId().equals(eu.getId());
             return new DocumentoDto(d.getId(), d.getNome(), d.getCategoria(), d.getDescricao(), d.getNomeOriginal(),
                     d.getTamanho(), d.isDocx(), Armazenamento.visualizavel(d.getTipoConteudo()),
-                    autor == null ? null : autor.getNome(), d.getAtualizadoEm(), dono || eu.isGestor());
+                    autor == null ? null : autor.getNome(), d.getAtualizadoEm(), dono || eu.isGestor(),
+                    d.getVersao(), d.getAnteriorNomeArmazenado() == null ? null : d.getAnteriorEm());
         }
     }
 
@@ -100,9 +101,26 @@ public class BibliotecaController {
     @Transactional
     public DocumentoDto substituir(@PathVariable Long id, @RequestParam("arquivo") MultipartFile arquivo, Usuario eu) {
         var d = encontrar(id);
-        String antigo = d.getNomeArmazenado();
-        receberArquivo(d, arquivo);
-        armazenamento.apagar(antigo);
+        var r = armazenamento.salvar(arquivo);
+        try {
+            if (r.nomeOriginal().toLowerCase().endsWith(".docx")) Docx.campos(armazenamento.ler(r.nomeArmazenado()));
+        } catch (RuntimeException e) {
+            armazenamento.apagar(r.nomeArmazenado()); // arquivo que nao abre nao entra
+            throw e;
+        }
+        // O arquivo atual vira a "versao anterior"; a anterior a ela deixa de ser guardada
+        String descartar = d.novaVersao(r.nomeOriginal(), r.nomeArmazenado(), r.tipoConteudo(), r.tamanho());
+        if (descartar != null) armazenamento.apagar(descartar);
+        return DocumentoDto.de(d, eu);
+    }
+
+    /** Volta para a versao anterior do arquivo (a atual vira a anterior, entao da para desfazer). */
+    @PostMapping("/{id}/versao-anterior")
+    @Transactional
+    public DocumentoDto voltarVersao(@PathVariable Long id, Usuario eu) {
+        var d = encontrar(id);
+        if (d.getAnteriorNomeArmazenado() == null) throw invalido("Este documento não tem versão anterior guardada.");
+        d.trocarComAnterior();
         return DocumentoDto.de(d, eu);
     }
 
@@ -113,6 +131,7 @@ public class BibliotecaController {
         if (!DocumentoDto.de(d, eu).podeExcluir()) throw proibido("Só quem enviou o documento ou um gestor pode excluí-lo.");
         documentos.delete(d);
         armazenamento.apagar(d.getNomeArmazenado());
+        if (d.getAnteriorNomeArmazenado() != null) armazenamento.apagar(d.getAnteriorNomeArmazenado());
         return ResponseEntity.noContent().build();
     }
 

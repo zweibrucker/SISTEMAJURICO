@@ -154,7 +154,12 @@ No perfil `prod`, o sistema usa PostgreSQL pelas variáveis `DB_URL`, `DB_USER` 
   - Um campo que não é automático, como `{{valor_honorarios}}`, vira uma pergunta na hora de gerar.
   - Um campo sem informação sai como "____________________".
 - **Papel timbrado:** fica guardado na categoria "Papel timbrado" para baixar e usar. Para um modelo sair no papel do escritório, monte o modelo já sobre o timbrado no Word.
-- **Nova versão:** no menu ⋯ do documento, "Enviar nova versão do arquivo" troca o arquivo e mantém nome e categoria.
+- **Editar sem baixar:** o botão **Editar** (só em .docx) abre o documento num editor dentro do sistema, com barra de formatação parecida com a do Word.
+  - **Salvar** (ou Ctrl+S) grava uma nova versão; cabeçalho, logo, rodapé, tabelas, listas e campos `{{...}}` são mantidos.
+  - Ao fechar com alterações não salvas, o sistema pergunta antes de descartar.
+  - O editor é o SuperDoc 2.39.0 (licença AGPL), carregado pela internet (cdn.jsdelivr.net) com versão fixa e verificação de integridade, e com a telemetria desligada. Sem internet, o botão Editar mostra "Não abriu" e o resto da biblioteca segue normal.
+  - O SuperDoc baixa em tempo de uso um motor de leitura de .docx de licença própria (não aberta); ele não fica guardado neste repositório.
+- **Versões:** cada nova versão (pelo editor ou por "Enviar nova versão do arquivo", no menu ⋯) guarda a versão anterior. No menu ⋯, "Voltar para a versão anterior" desfaz a última troca. Só a última versão anterior fica guardada.
 - A biblioteca começa vazia: o sistema não traz modelos próprios, só os que o escritório enviar.
 - **Outros arquivos:** PDF e outros formatos podem ser guardados para consulta, mas só arquivos .docx são preenchidos automaticamente.
 - **Quem pode excluir um documento:** quem o enviou ou um gestor.

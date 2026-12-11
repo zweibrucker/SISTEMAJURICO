@@ -1124,3 +1124,21 @@ kbd {
 .link-discreto { align-self: center; padding: 4px 6px; border: 0; background: none; font: inherit; font-size: 13px;
   color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .link-discreto:hover { color: var(--tinta); }
+
+/* ---------- Editor de Word (SuperDoc) em tela cheia ---------- */
+body.sem-rolagem { overflow: hidden; }
+.editor-docx { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #e9e8e2; }
+.editor-docx-topo { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 22px;
+  background: var(--tinta); color: var(--creme); }
+.editor-docx-titulo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.editor-docx-titulo strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-docx-situacao { font-size: 12.5px; color: rgba(236, 236, 221, .7); }
+.editor-docx-situacao.pendente { color: var(--ouro); }
+.editor-docx-situacao.salvo { color: #9fd4b8; }
+.editor-docx-topo .btn:not(.btn-primario) { background: transparent; color: var(--creme); border-color: rgba(236, 236, 221, .35); }
+.editor-docx-topo .btn-primario { background: var(--creme); color: var(--tinta); }
+.editor-docx-ferramentas { background: #fff; border-bottom: 1px solid var(--border); }
+.editor-docx-area { flex: 1; min-height: 0; }
+.editor-docx-area > #sd-documento { height: 100%; }
+.editor-docx-erro { margin: 40px auto; max-width: 560px; }
+.editor-docx ~ .modal-fundo { z-index: 70; }

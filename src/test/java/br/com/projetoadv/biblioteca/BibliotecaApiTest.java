@@ -77,4 +77,38 @@ class BibliotecaApiTest extends TesteApi {
         como(COLABORADORA, delete("/api/biblioteca/" + modelo)).andExpect(status().isForbidden());
         como(GESTORA, delete("/api/biblioteca/" + modelo)).andExpect(status().isNoContent());
     }
+
+    /** Edicao pelo navegador: o arquivo salvo vira nova versao e a anterior fica guardada para voltar. */
+    @Test
+    void edicaoGuardaAVersaoAnteriorEPermiteVoltar() throws Exception {
+        var original = new MockMultipartFile("arquivo", "Contrato.docx", DOCX, docx("Versão original {{cliente_nome}}"));
+        long modelo = id(como(GESTORA, MockMvcRequestBuilders.multipart("/api/biblioteca").file(original).param("categoria", "CONTRATO")), "$.id");
+
+        var editado = new MockMultipartFile("arquivo", "Contrato.docx", DOCX, docx("Versão editada {{cliente_nome}}"));
+        como(COLABORADORA, MockMvcRequestBuilders.multipart("/api/biblioteca/" + modelo + "/arquivo").file(editado))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.versao").value(2))
+                .andExpect(jsonPath("$.versaoAnteriorEm").isNotEmpty());
+        assertTrue(documentoXml(baixar(modelo)).contains("Versão editada"));
+
+        // Um arquivo que nao abre e recusado e nao muda a versao
+        var quebrado = new MockMultipartFile("arquivo", "Contrato.docx", DOCX, "nao e um docx".getBytes(StandardCharsets.UTF_8));
+        como(GESTORA, MockMvcRequestBuilders.multipart("/api/biblioteca/" + modelo + "/arquivo").file(quebrado))
+                .andExpect(status().isBadRequest());
+
+        como(GESTORA, post("/api/biblioteca/" + modelo + "/versao-anterior", "")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.versao").value(3));
+        assertTrue(documentoXml(baixar(modelo)).contains("Versão original"));
+
+        // Da para desfazer a volta: a editada virou a anterior
+        como(GESTORA, post("/api/biblioteca/" + modelo + "/versao-anterior", "")).andExpect(status().isOk());
+        assertTrue(documentoXml(baixar(modelo)).contains("Versão editada"));
+
+        // O historico registra a troca de versao
+        como(GESTORA, get("/api/historico?entidade=DOCUMENTO")).andExpect(jsonPath("$[0].detalhes").value(containsString("versão")));
+    }
+
+    private byte[] baixar(long id) throws Exception {
+        return como(GESTORA, get("/api/biblioteca/" + id + "/arquivo")).andReturn().getResponse().getContentAsByteArray();
+    }
 }

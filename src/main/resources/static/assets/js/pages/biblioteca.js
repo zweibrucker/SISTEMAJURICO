@@ -2,9 +2,10 @@
 // Arquivos Word (.docx) com campos {{cliente_nome}}... sao preenchidos com os dados do cliente/processo.
 import { api } from '../api.js';
 import { esc, fmtData, fmtTamanho } from '../util.js';
-import { abrirModal, aoEnviar, aviso, excluir } from '../modal.js';
+import { abrirModal, aoEnviar, aviso, excluir, confirmar } from '../modal.js';
 import { campoCliente } from '../buscaCliente.js';
 import { ICONE } from '../icones.js';
+import { editarDocumento } from '../editorDocx.js';
 
 export const CATEGORIAS = {
   PAPEL_TIMBRADO: 'Papel timbrado', CONTRATO: 'Contratos', PETICAO: 'Petições', PROCURACAO: 'Procurações',
@@ -65,6 +66,7 @@ function desenhar() {
   raiz.querySelectorAll('[data-gerar]').forEach((b) => b.addEventListener('click', () =>
     gerarDocumento({ documento: doc(b.dataset.gerar) }).catch((e) => aviso('Atenção', e.message))));
   raiz.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', () => menuDocumento(doc(b.dataset.menu))));
+  raiz.querySelectorAll('[data-editar-doc]').forEach((b) => b.addEventListener('click', () => editarDocumento(doc(b.dataset.editarDoc), carregar)));
 }
 
 function itemDocumento(d) {
@@ -73,10 +75,11 @@ function itemDocumento(d) {
     <span class="bib-ext ext-${esc(ext)}">${esc(ext)}</span>
     <div class="bib-doc-corpo">
       <div class="bib-doc-nome">${esc(d.nome)}</div>
-      <div class="sub">${CATEGORIAS[d.categoria]} · ${esc(d.nomeOriginal)} · ${fmtTamanho(d.tamanho)} · atualizado em ${fmtData(d.atualizadoEm.slice(0, 10))}${d.enviadoPorNome ? ' por ' + esc(d.enviadoPorNome) : ''}</div>
+      <div class="sub">${CATEGORIAS[d.categoria]} · ${esc(d.nomeOriginal)} · ${fmtTamanho(d.tamanho)} · versão ${d.versao} de ${fmtData(d.atualizadoEm.slice(0, 10))}${d.enviadoPorNome ? ' por ' + esc(d.enviadoPorNome) : ''}</div>
       ${d.descricao ? `<div class="sub">${esc(d.descricao)}</div>` : ''}
     </div>
     <div class="bib-doc-acoes">
+      ${d.docx ? `<button class="btn btn-peq" data-editar-doc="${d.id}" title="Abre o documento no editor, sem precisar baixar">${ICONE.editar}Editar</button>` : ''}
       ${d.docx ? `<button class="btn btn-primario btn-peq" data-gerar="${d.id}" title="Preenche os campos {{...}} com os dados do cliente">${ICONE.baixar}Gerar</button>` : ''}
       ${d.visualizavel ? `<a class="btn btn-peq" href="/api/biblioteca/${d.id}/arquivo" target="_blank" rel="noopener">Abrir</a>`
         : `<a class="btn btn-peq" href="/api/biblioteca/${d.id}/arquivo?baixar=true">Baixar</a>`}
@@ -94,6 +97,7 @@ function menuDocumento(d) {
       <button class="btn" data-acao="editar">Editar nome, categoria e descrição</button>
       <label class="btn">Enviar nova versão do arquivo<input type="file" accept="${ACEITOS}" hidden data-versao></label>
       ${d.docx ? '<button class="btn" data-acao="campos">Ver campos deste documento</button>' : ''}
+      ${d.versaoAnteriorEm ? `<button class="btn" data-acao="anterior">Voltar para a versão anterior (de ${fmtData(d.versaoAnteriorEm.slice(0, 10))})</button>` : ''}
       ${d.podeExcluir ? '<button class="btn btn-perigo" data-acao="excluir">Excluir</button>' : ''}
     </div>
     <div class="modal-rodape"><button class="btn" data-fechar>Fechar</button></div>`);
@@ -109,6 +113,11 @@ function menuDocumento(d) {
         <p class="nota"><strong>Preenchidos pelo sistema:</strong><br>${listaCampos(c.automaticos)}</p>
         <p class="nota"><strong>Perguntados ao gerar:</strong><br>${listaCampos(c.extras)}</p>`;
     } catch (e) { erro(e.message); }
+  });
+  el.querySelector('[data-acao=anterior]')?.addEventListener('click', async () => {
+    fechar();
+    if (!await confirmar({ titulo: 'Voltar para a versão anterior?', texto: `O arquivo de <strong>${esc(d.nome)}</strong> volta a ser o de ${fmtData(d.versaoAnteriorEm.slice(0, 10))}. A versão atual fica guardada como anterior, então dá para desfazer.`, botao: 'Voltar versão' })) return;
+    try { await api.post(`/api/biblioteca/${d.id}/versao-anterior`); await carregar(); } catch (e) { aviso('Não foi possível voltar a versão', e.message); }
   });
   el.querySelector('[data-acao=excluir]')?.addEventListener('click', () => {
     fechar();
